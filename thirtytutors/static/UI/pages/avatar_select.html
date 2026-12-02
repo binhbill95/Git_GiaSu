@@ -1,0 +1,132 @@
+{% extends "index.html" %}
+
+{% block title %}Choose your tutor - TutorFlow{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/sidebar.css?v=1" />
+<link rel="stylesheet" href="/UI/styles/modals.css?v=1" />
+<link rel="stylesheet" href="/UI/styles/avatar_select.css?v=4" />
+{% endblock %}
+
+{% block content %}
+<div id="avatarSelectApp">
+  <div id="avatarColumns">
+    <div class="tutor-column">
+      <h2 class="tutor-column-title">Female Tutors</h2>
+      <div class="tutor-grid" id="femaleGrid"></div>
+    </div>
+
+    <div class="tutor-center">
+      <h2 class="tutor-center-title">Choose Your Tutor Avatar</h2>
+      <p class="tutor-center-subtitle">Click a face to preview them live, right here.</p>
+      <button id="watchAvatarSelectTutorialBtn" class="pill-btn avatar-select-tutorial-btn" type="button">▶ Watch a quick tutorial on starting a session</button>
+      <div id="avatarPreviewFrame">
+        <div id="avatarPreview"></div>
+      </div>
+      <p id="avatarPreviewHint">Pick a tutor to preview them here.</p>
+      <div id="avatarVoiceMeta"></div>
+
+      <div class="tutor-center-field">
+        <label class="field-label" for="targetLanguageInput">Language you want to learn</label>
+        <input id="targetLanguageInput" type="text" class="text-input" placeholder="e.g. Spanish, Polish, Japanese..." autocomplete="off" />
+      </div>
+
+      <div class="tutor-center-field">
+        <label class="field-label" for="scenarioSelect">Type of conversation</label>
+        <select id="scenarioSelect" class="text-input"></select>
+        <p id="scenarioDescription" class="field-hint"></p>
+      </div>
+
+      <div id="customTopicField" class="tutor-center-field" hidden>
+        <label class="field-label" for="customTopicInput">Your conversation topic</label>
+        <input id="customTopicInput" type="text" class="text-input" maxlength="320" placeholder="e.g. planning a weekend trip" autocomplete="off" />
+        <p id="customTopicHint" class="field-hint">Choose any topic to guide your practice (up to 160 characters).</p>
+      </div>
+
+      <div class="tutor-center-field">
+        <label class="field-label">Difficulty</label>
+        <div id="difficultyToggle" class="difficulty-toggle">
+          <button type="button" class="difficulty-option" data-difficulty="beginner">Beginner</button>
+          <button type="button" class="difficulty-option" data-difficulty="intermediate">Intermediate</button>
+          <button type="button" class="difficulty-option" data-difficulty="advanced">Advanced</button>
+        </div>
+      </div>
+
+      <details id="learnerAssessment" class="tutor-center-field learner-assessment">
+        <summary>Quick learner check (optional)</summary>
+        <p class="field-hint">Get a suggested starting difficulty and tailor practice to your goals. This self-check is not a formal CEFR test; you can change the difficulty yourself.</p>
+
+        <label class="field-label" for="assessmentComfort">How comfortable are you using this language?</label>
+        <select id="assessmentComfort" class="text-input">
+          <option value="">Choose one</option>
+          <option value="new">I'm new to it or know only a few words</option>
+          <option value="basic">I can use simple phrases in familiar situations</option>
+          <option value="everyday">I can manage everyday conversations</option>
+          <option value="confident">I can discuss different topics in detail</option>
+        </select>
+
+        <label class="field-label" for="assessmentGoal">What is your main reason for learning?</label>
+        <select id="assessmentGoal" class="text-input">
+          <option value="">Choose one</option>
+          <option value="travel">Travel</option>
+          <option value="work">Work</option>
+          <option value="study">Study</option>
+          <option value="daily_life">Everyday life</option>
+        </select>
+
+        <label class="field-label" for="assessmentSkill">Which skill would you most like to practice?</label>
+        <select id="assessmentSkill" class="text-input">
+          <option value="">Choose one</option>
+          <option value="speaking">Speaking</option>
+          <option value="listening">Listening</option>
+          <option value="reading">Reading</option>
+          <option value="writing">Writing</option>
+        </select>
+
+        <label class="field-label" for="assessmentMinutes">How much time can you usually study each day? (optional)</label>
+        <select id="assessmentMinutes" class="text-input">
+          <option value="">Prefer not to say</option>
+          <option value="under_10">Under 10 minutes</option>
+          <option value="10_20">10-20 minutes</option>
+          <option value="20_30">20-30 minutes</option>
+          <option value="over_30">More than 30 minutes</option>
+        </select>
+
+        <button id="applyAssessmentBtn" class="pill-btn" type="button">Suggest my starting level</button>
+        <p id="assessmentResult" class="field-hint" role="status" aria-live="polite"></p>
+      </details>
+    </div>
+
+    <div class="tutor-column">
+      <h2 class="tutor-column-title">Male Tutors</h2>
+      <div class="tutor-grid" id="maleGrid"></div>
+    </div>
+  </div>
+
+  <div id="avatarSelectNav">
+    <button id="avatarBackBtn" class="secondary-btn" type="button">Back</button>
+    <button id="avatarNextBtn" class="primary-btn" type="button" disabled>Start Session</button>
+  </div>
+</div>
+
+<div id="avatarSelectTutorialOverlay">
+  <div id="avatarSelectTutorialModal">
+    <h2>Starting a session walkthrough</h2>
+    <video id="avatarSelectTutorialVideo" src="/Create_new_session_tutorial.mp4" controls playsinline></video>
+    <button id="closeAvatarSelectTutorialBtn" class="pill-btn" type="button" style="width:100%; margin-top:14px;">Close</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="importmap">
+{
+  "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/jsm/",
+    "talkinghead": "/vendor/talkinghead/modules/talkinghead.mjs"
+  }
+}
+</script>
+<script type="module" src="/UI/scripts/avatarSelect.js?v=4"></script>
+{% endblock %}

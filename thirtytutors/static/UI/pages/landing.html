@@ -1,0 +1,128 @@
+{% extends "index.html" %}
+
+{% block body_class %}marketing-page{% endblock %}
+
+{% block topbar_home %}{% endblock %}
+{% block topbar_left_extra %}
+<span class="marketing-brand-mark" aria-hidden="true">
+  <svg viewBox="0 0 32 32" focusable="false">
+    <path d="M5 13v6M10 9v14M15 5v22M20 10v12M25 7v18M30 13v6" />
+  </svg>
+</span>
+<span class="marketing-brand-name">TutorFlow</span>
+{% endblock %}
+
+{% block topbar_right %}
+<nav id="marketingNav" aria-label="Main navigation">
+  <a href="#tutorsSection">Tutors</a>
+  <a href="#academySection">How it works</a>
+  <a href="#danceSection">Why practice</a>
+</nav>
+<button id="navCtaBtn" class="marketing-nav-cta" type="button"><span class="cta-label">Get started</span></button>
+{% endblock %}
+
+{% block title %}TutorFlow - Learn a language, out loud{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/modals.css?v=1" />
+<link rel="stylesheet" href="/UI/styles/landing.css?v=3" />
+{% endblock %}
+
+{% block content %}
+<div id="marketingWrap">
+
+  <section id="heroSection">
+    <div id="heroCopy">
+      <span class="hero-kicker"><span aria-hidden="true">✦</span> Your voice-first language tutor</span>
+      <h1>Speak a new language with <em>confidence.</em></h1>
+      <p class="hero-sub">Practice out loud with an AI tutor that adapts to your level, helps you learn from mistakes, and is ready whenever you are.</p>
+      <div id="heroCta">
+        <button id="heroCtaBtn" class="primary-btn" type="button"><span aria-hidden="true">↗</span><span class="cta-label">Start learning</span></button>
+        <a href="#academySection" class="secondary-btn">How it works</a>
+      </div>
+      <div class="hero-proof">
+        <span class="hero-proof-icon" aria-hidden="true">◉</span>
+        <span>Real conversations. Patient practice. Your pace.</span>
+      </div>
+    </div>
+    <div id="heroVisual">
+      <div id="heroVisualGlow" aria-hidden="true"></div>
+      <!-- Decorative only - the h1/p beside it already carry the full
+           message, so this doesn't need its own accessible text. Video
+           instead of a gif for the same reason dance.gif is 50+MB while
+           the equivalent video is ~5MB: gif has no real inter-frame
+           compression and is capped at 256 colors per frame, so any
+           video codec beats it by an order of magnitude at this length -
+           gif's one advantage (autoplay without any of the video-specific
+           attributes below) isn't worth 10x the download. -->
+      <video id="heroVisualMedia" autoplay loop muted playsinline aria-hidden="true">
+        <source src="/marketing/speaking.mp4" type="video/mp4" />
+      </video>
+      <div class="hero-visual-shade" aria-hidden="true"></div>
+      <div class="hero-visual-label"><span class="hero-live-dot"></span> A tutor who listens</div>
+      <div class="hero-waveform" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="hero-visual-caption">
+        <span class="caption-orb" aria-hidden="true">T</span>
+        <span><strong>Speak naturally</strong><small>Build confidence one conversation at a time</small></span>
+        <span class="caption-spark" aria-hidden="true">✦</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="academySection">
+    <img src="/ThirtyTutors_Academy.webp" alt="TutorFlow Academy" id="academyImage" />
+    <div id="academyCopy">
+      <span class="eyebrow">How it works</span>
+      <h2>One tutor. Every conversation.</h2>
+      <p>Choose a tutor, scenario and difficulty, then start talking. Practice at your pace while your tutor helps you notice patterns and revisit what you have learned.</p>
+      <ul class="academy-points">
+        <li>Real-time spoken conversation, not scripted phrase drills</li>
+        <li>Spaced-repetition vocabulary review, built in</li>
+        <li>Voice-first practice powered by Gemini</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="danceSection">
+    <div id="danceCopy">
+      <span class="eyebrow">Celebrate LEARNING MILESTONES</span>
+      <h2>Milestones get a victory lap, not just a checkmark.</h2>
+      <p>Cross a streak, wrap up a tough lesson, or hit a new milestone, Stop and celebrate your hard work, you deserve a victory dance.</p>
+    </div>
+    <div id="danceVisual">
+      <div id="danceVisualGlow"></div>
+      <!-- Same reasoning as #heroVisualMedia - video instead of gif for
+           the file-size win, not just for this one clip. -->
+      <video id="danceVisualMedia" autoplay loop muted playsinline aria-hidden="true">
+        <source src="/marketing/dancing.mp4" type="video/mp4" />
+      </video>
+    </div>
+  </section>
+
+  <section id="tutorsSection">
+    <span class="eyebrow">Choose your tutor</span>
+    <h2>30 tutors, 30 voices</h2>
+    <p class="tutors-sub">Every tutor has its own face, voice, and tone - pick whoever you click with.</p>
+  </section>
+  <div id="tutorMarqueeWrap">
+    <div id="tutorMarqueeTrack"></div>
+  </div>
+
+  <section id="finalCtaSection">
+    <h2 id="finalCtaHeadline">Ready when you are.</h2>
+    <button id="finalCtaBtn" class="primary-btn" type="button"><span class="cta-label">Get started</span></button>
+  </section>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/UI/scripts/landing.js?v=2"></script>
+{% endblock %}
