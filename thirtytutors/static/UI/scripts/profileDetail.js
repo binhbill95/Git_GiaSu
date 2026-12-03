@@ -261,7 +261,7 @@ async function activateConversation(profileId, conversationId) {
     body: JSON.stringify({ conversation_id: conversationId }),
   });
   localStorage.setItem('tutorProfileId', profileId);
-  window.location.href = '/';
+  window.location.href = '/learn';
 }
 
 async function renameConversation(profileId, conversationId, name) {

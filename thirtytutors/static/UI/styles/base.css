@@ -133,6 +133,25 @@ html, body {
 .icon-btn:hover { color: var(--text); border-color: var(--accent); }
 .icon-btn:disabled { opacity: 0.5; cursor: default; }
 
+.topbar-nav-btn {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 44px;
+  padding: 5px;
+  text-decoration: none;
+}
+
+.topbar-nav-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 /* --- Print (Settings modal -> Data controls -> Print, see settings.js).
    #notesPrintArea is built and populated on demand right before
    window.print() is called, then removed afterward - everything else on

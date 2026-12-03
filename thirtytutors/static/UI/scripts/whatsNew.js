@@ -15,7 +15,7 @@ if (!sessionStorage.getItem('whats_new_return_url')) {
 const whatsNewCloseBtn = document.getElementById('whatsNewCloseBtn');
 if (whatsNewCloseBtn) {
   whatsNewCloseBtn.addEventListener('click', () => {
-    const returnUrl = sessionStorage.getItem('whats_new_return_url') || '/profiles';
+    const returnUrl = sessionStorage.getItem('whats_new_return_url') || '/landing';
     window.location.href = returnUrl;
   });
 }

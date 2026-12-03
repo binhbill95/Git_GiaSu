@@ -23,7 +23,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import live_session, memory, quizzes, routes_api, routes_pages, speech_detection
+from . import auth, live_session, memory, quizzes, routes_api, routes_auth, routes_pages, speech_detection
 from .constants import ASSETS_DIR
 from .profiles_store import migrate_legacy_model_name, migrate_legacy_profile_state
 
@@ -49,6 +49,7 @@ async def _warm_up_speaker_models(app: FastAPI):
     # Initialize DB at server boot
     memory.init_db()
     quizzes.init_db()
+    auth.init_db()
 
     # One-time (per-profile), idempotent - see migrate_legacy_profile_state's
     # own docstring for why this has to run AFTER memory.init_db() (needs
@@ -74,6 +75,7 @@ app = FastAPI(lifespan=_warm_up_speaker_models)
 
 app.include_router(routes_pages.router)
 app.include_router(routes_api.router)
+app.include_router(routes_auth.router)
 app.include_router(live_session.router)
 
 
@@ -97,8 +99,13 @@ async def _disable_static_caching(request: Request, call_next):
     return response
 
 
-# html=True is unneeded - "/" is served by routes_pages.py, rendered via
-# Jinja2 rather than a flat static index.html.
+@app.middleware("http")
+async def _authenticate_requests(request: Request, call_next):
+    return await auth.auth_middleware(request, call_next)
+
+
+# html=True is unneeded - "/" serves the public landing page and "/learn"
+# serves the learning page via routes_pages.py and Jinja2 templates.
 #
 # Two different physical locations back the same URL space the frontend
 # expects:

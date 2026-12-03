@@ -52,7 +52,7 @@ function connectWebSocket() {
   // shared `manualClose` boolean - a stale socket that's already been
   // superseded by a newer connection must never act on its own onclose or
   // schedule a competing reconnect.
-  const socket = new WebSocket(`ws://${location.host}/ws/session`);
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws/session`);
   socket.manualClose = false;
   ws = socket;
 

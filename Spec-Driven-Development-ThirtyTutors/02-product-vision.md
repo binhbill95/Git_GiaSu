@@ -8,10 +8,11 @@ TutorFlow (formerly ThirtyTutors) là ứng dụng tự host để luyện hội
 
 | Người dùng | Nhu cầu |
 |---|---|
-| Người học | Thực hành nói/nghe, nhận sửa lỗi, học từ mới và giữ tiến độ qua nhiều buổi |
-| Người dùng quản lý profile | Tạo profile cục bộ, cấu hình mic/backup, xuất hoặc khôi phục dữ liệu; không nhập Gemini key |
+| Khách | Xem nội dung giới thiệu, trợ giúp và ghi chú phiên bản trước khi đăng nhập |
+| Học viên | Đăng nhập vào tài khoản do quản trị viên cấp, thực hành nói/nghe và giữ tiến độ qua nhiều buổi |
+| Quản trị viên | Tạo tài khoản học viên và quản lý các profile cục bộ; không nhập Gemini key |
 
-Profile là cách phân tách cài đặt và dữ liệu học trên cùng máy; hiện không có hệ thống đăng nhập nhiều tài khoản hay role-based access.
+Account là danh tính đăng nhập; profile tiếp tục phân tách dữ liệu học và được gán quyền sở hữu cho account. Đây là xác thực cục bộ, không phải tài khoản cloud hay dịch vụ multi-tenant hosted.
 
 ## Giá trị cốt lõi hiện có
 

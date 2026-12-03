@@ -6,7 +6,7 @@
 - Khi đọc profile bị lỗi JSON, store thử phục hồi từ `profiles.json.bak`; ghi profile dùng file tạm và atomic replace.
 - Profile chứa tên, cài đặt ngôn ngữ mặc định, microphone/calibration, backup và tùy chọn tracing theo implementation; Gemini key thuộc cấu hình server, không thuộc profile.
 - Xóa profile xóa conversations, profile state và voice enrollment của profile đó.
-- API hiện không có login/session auth hay RBAC; local profile không phải security boundary.
+- Tài khoản admin/learner và session được lưu trong `memory.db`; quan hệ account-profile là ranh giới ownership được kiểm tra server-side, còn profile ID riêng lẻ không phải thông tin xác thực.
 
 ## 4.2 Conversation
 
@@ -64,3 +64,12 @@
 - Version marker của core assets và marketing assets độc lập.
 - Trang Settings có endpoint kiểm tra/cập nhật assets, app và release notes theo implementation hiện có.
 - Core assets cần cho trải nghiệm tutor đầy đủ; marketing assets chỉ phục vụ landing page và có thể thiếu mà không chặn phần học.
+
+## 4.9 Support và liên hệ hỗ trợ
+
+- Mục Support có thể mở từ thanh điều hướng chung, kể cả khi chưa chọn profile.
+- Trang Support hiển thị lời nhắn, link Zalo, email, số điện thoại và giờ hỗ trợ nếu quản trị viên đã cấu hình.
+- Thông tin liên hệ dùng chung cho một instance và được lưu trong `support.json` tại OS-managed data directory, độc lập với dữ liệu profile học viên.
+- Trang Support và `GET /api/support` cho phép khách chưa đăng nhập xem thông tin liên hệ; lưu cấu hình cần admin đã đăng nhập và request loopback từ máy chạy TutorFlow.
+- Auth account là local; không có đăng ký công khai, đồng bộ cloud, hoặc khẳng định hỗ trợ triển khai thành dịch vụ Internet multi-tenant.
+- URL Zalo chỉ chấp nhận HTTP/HTTPS; email, số điện thoại và nội dung được validate trước khi lưu, và frontend render text thay vì HTML tùy ý.

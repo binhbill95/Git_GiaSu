@@ -1,0 +1,67 @@
+{% extends "index.html" %}
+
+{% block body_class %}public-page{% endblock %}
+
+{% block title %}Support - TutorFlow{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/support.css?v=1" />
+{% endblock %}
+
+{% block content %}
+<main id="supportPage">
+  <section class="support-card" aria-labelledby="supportTitle">
+    <div class="support-eyebrow">TUTORFLOW HELP</div>
+    <h1 id="supportTitle">Support</h1>
+    <p id="supportMessage" class="support-message" hidden></p>
+    <div id="supportContacts" class="support-contacts"></div>
+    <p id="supportEmptyMessage" class="support-empty" hidden>
+      Support contact details have not been added yet.
+    </p>
+    <p id="supportLoadStatus" class="support-status" role="status"></p>
+  </section>
+
+  <section id="supportAdminPanel" class="support-card support-admin-card" hidden aria-labelledby="supportAdminTitle">
+    <div class="support-admin-heading">
+      <div>
+        <div class="support-eyebrow">HOST ADMINISTRATOR</div>
+        <h2 id="supportAdminTitle">Contact settings</h2>
+      </div>
+      <span class="support-admin-badge">Local access</span>
+    </div>
+    <p class="support-help">
+      These details are shown to everyone using this TutorFlow instance. Only the computer running TutorFlow can change them.
+    </p>
+    <form id="supportAdminForm">
+      <label for="supportMessageInput">Intro message</label>
+      <textarea id="supportMessageInput" name="message" rows="3" maxlength="1000" placeholder="How can we help?"></textarea>
+
+      <label for="supportZaloInput">Zalo link</label>
+      <input id="supportZaloInput" name="zalo_url" type="url" maxlength="2048" placeholder="https://zalo.me/..." />
+
+      <div class="support-form-row">
+        <div>
+          <label for="supportEmailInput">Support email</label>
+          <input id="supportEmailInput" name="email" type="email" maxlength="254" placeholder="support@example.com" />
+        </div>
+        <div>
+          <label for="supportPhoneInput">Phone number</label>
+          <input id="supportPhoneInput" name="phone" type="tel" maxlength="40" placeholder="+84 ..." />
+        </div>
+      </div>
+
+      <label for="supportHoursInput">Support hours</label>
+      <input id="supportHoursInput" name="hours" type="text" maxlength="200" placeholder="Monday-Friday, 9:00-17:00" />
+
+      <div class="support-save-row">
+        <p id="supportSaveStatus" class="support-status" role="status"></p>
+        <button id="supportSaveButton" class="primary-btn" type="submit">Save contact details</button>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="/UI/scripts/support.js?v=1"></script>
+{% endblock %}

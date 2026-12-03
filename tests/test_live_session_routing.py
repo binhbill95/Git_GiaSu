@@ -28,10 +28,33 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from thirtytutors import live_session, memory, quizzes
+from thirtytutors import auth, live_session, memory, quizzes
 
 pytestmark = pytest.mark.integration
+
+
+def _authenticated_ws_client(app):
+    """Attach an admin session and browser-like same-origin header."""
+    accounts = auth.list_accounts()
+    admin = next((account for account in accounts if account["role"] == "admin"), None)
+    if admin is None:
+        admin = auth.bootstrap_admin("testadmin", "Test Admin", "test password is long")
+        account_id = admin.id
+    else:
+        account_id = admin["id"]
+    client = TestClient(app)
+    client.cookies.set(auth.SESSION_COOKIE, auth.create_session(account_id))
+    connect = client.websocket_connect
+
+    def websocket_connect(path, *args, **kwargs):
+        headers = dict(kwargs.pop("headers", {}) or {})
+        headers.setdefault("origin", "http://testserver")
+        return connect(path, *args, headers=headers, **kwargs)
+
+    client.websocket_connect = websocket_connect
+    return client
 
 
 class FakeLiveSession:
@@ -190,7 +213,7 @@ def ws_app(monkeypatch):
         monkeypatch.setattr(live_session, "get_gemini_client", lambda: FakeClient(fake_session))
         app = FastAPI()
         app.include_router(live_session.router)
-        return TestClient(app)
+        return _authenticated_ws_client(app)
 
     return _make
 
@@ -358,10 +381,8 @@ def test_profile_with_no_conversations_errors_cleanly(ws_app, make_profile):
         assert "language" in msg["message"].lower()
 
 
-def test_unknown_profile_id_falls_back_to_ephemeral_session(ws_app):
-    """No persisted profile/conversation - config comes straight from the
-    init message itself, and nothing gets written to memory.py (there's no
-    conversation id to write against)."""
+def test_unknown_profile_id_is_rejected(ws_app):
+    """An authenticated session cannot start against an unowned/unknown profile."""
     fake_session = FakeLiveSession(responses=[_response(server_content=_server_content(turn_complete=True))])
     client = ws_app(fake_session)
 
@@ -374,11 +395,7 @@ def test_unknown_profile_id_falls_back_to_ephemeral_session(ws_app):
                 "target_language": "Spanish",
             }
         )
-        status = ws.receive_json()
-        assert status["type"] == "session_status"
-        assert status["resumed"] is False
-        ws.receive_json()  # turn_complete
-        ws.send_json({"type": "close"})
+        assert ws.receive_json()["type"] == "error"
 
 
 def test_missing_server_api_key_reports_friendly_error(monkeypatch, make_profile, make_conversation):
@@ -391,7 +408,7 @@ def test_missing_server_api_key_reports_friendly_error(monkeypatch, make_profile
 
     app = FastAPI()
     app.include_router(live_session.router)
-    client = TestClient(app)
+    client = _authenticated_ws_client(app)
 
     with client.websocket_connect("/ws/session") as ws:
         ws.send_json(
@@ -715,6 +732,83 @@ def test_quiz_skip_after_partial_answers_reports_progress(ws_app, make_profile, 
     assert "1/1" in injected_text  # one answered, one correct, before skipping
 
 
+def test_websocket_quiz_mutations_reject_another_learners_quiz(ws_app, make_profile, make_conversation):
+    auth.bootstrap_admin("siteadmin", "Site Admin", "a secure admin pass")
+    learner = auth.create_learner_account("firstlearner", "First Learner", "a secure learner password")
+    other_learner = auth.create_learner_account("secondlearner", "Second Learner", "another secure password")
+    profile = make_profile(api_key="fake-key")
+    other_profile = make_profile(api_key="fake-key")
+    auth.link_profile(learner.id, profile["id"])
+    auth.link_profile(other_learner.id, other_profile["id"])
+    conversation = make_conversation(profile["id"], target_language="Spanish")
+    other_conversation = make_conversation(other_profile["id"], target_language="French")
+    own_quiz_id = quizzes.start_quiz_session(conversation["id"], "fill_blank_dragdrop", _quiz_payload())
+    other_quiz_id = quizzes.start_quiz_session(other_conversation["id"], "fill_blank_dragdrop", _quiz_payload())
+
+    client = ws_app(FakeLiveSession())
+    client.cookies.set(auth.SESSION_COOKIE, auth.create_session(learner.id))
+
+    with client.websocket_connect("/ws/session") as ws:
+        ws.send_json(
+            {
+                "type": "init",
+                "profile_id": profile["id"],
+                "profile_name": profile["name"],
+                "conversation_id": conversation["id"],
+            }
+        )
+        ws.receive_json()  # session_status
+        resumed = ws.receive_json()
+        assert resumed["type"] == "quiz_resume"
+        assert resumed["quiz_id"] == own_quiz_id
+
+        ws.send_json(
+            {
+                "type": "quiz_answer",
+                "quiz_id": other_quiz_id,
+                "item_index": 0,
+                "target_term": "foreign term",
+                "prompt_or_text": "foreign prompt",
+                "correct_answer": "foreign answer",
+                "student_answer": "foreign answer",
+                "is_correct": True,
+            }
+        )
+        assert ws.receive_json()["type"] == "error"
+        ws.send_json({"type": "quiz_done", "quiz_id": other_quiz_id})
+        assert ws.receive_json()["type"] == "error"
+        ws.send_json({"type": "close"})
+
+    assert quizzes.get_quiz_items(other_quiz_id) == []
+    assert quizzes.get_quiz_sessions(other_conversation["id"])[0]["status"] == "in_progress"
+
+
+def test_websocket_closes_after_session_revocation(ws_app, make_profile, make_conversation, monkeypatch):
+    auth.bootstrap_admin("siteadmin", "Site Admin", "a secure admin pass")
+    learner = auth.create_learner_account("revokeduser", "Revoked User", "a secure learner password")
+    profile = make_profile(api_key="fake-key")
+    auth.link_profile(learner.id, profile["id"])
+    conversation = make_conversation(profile["id"], target_language="Spanish")
+    session_token = auth.create_session(learner.id)
+    monkeypatch.setattr(live_session, "AUTH_SESSION_RECHECK_INTERVAL_S", 0.01)
+    client = ws_app(FakeLiveSession())
+    client.cookies.set(auth.SESSION_COOKIE, session_token)
+
+    with client.websocket_connect("/ws/session") as ws:
+        ws.send_json(
+            {
+                "type": "init",
+                "profile_id": profile["id"],
+                "profile_name": profile["name"],
+                "conversation_id": conversation["id"],
+            }
+        )
+        assert ws.receive_json()["type"] == "session_status"
+        auth.revoke_session(session_token)
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+
 def test_voice_input_gated_while_quiz_active(ws_app, make_profile, make_conversation):
     profile = make_profile(api_key="fake-key")
     conv = make_conversation(profile["id"], target_language="Spanish")
@@ -788,7 +882,7 @@ def test_go_away_reconnects_without_closing_browser_socket(monkeypatch, make_pro
 
     app = FastAPI()
     app.include_router(live_session.router)
-    client = TestClient(app)
+    client = _authenticated_ws_client(app)
 
     with client.websocket_connect("/ws/session") as ws:
         ws.send_json(
@@ -869,7 +963,7 @@ def test_go_away_replay_excludes_audio_from_a_turn_that_already_completed(monkey
 
     app = FastAPI()
     app.include_router(live_session.router)
-    client = TestClient(app)
+    client = _authenticated_ws_client(app)
 
     with client.websocket_connect("/ws/session") as ws:
         ws.send_json(
@@ -962,7 +1056,7 @@ def test_mid_response_drop_discards_buffered_audio_instead_of_replaying(monkeypa
 
     app = FastAPI()
     app.include_router(live_session.router)
-    client = TestClient(app)
+    client = _authenticated_ws_client(app)
 
     with client.websocket_connect("/ws/session") as ws:
         ws.send_json(
@@ -1048,7 +1142,7 @@ def test_mid_response_drop_before_any_reply_still_replays_the_turn(monkeypatch, 
 
     app = FastAPI()
     app.include_router(live_session.router)
-    client = TestClient(app)
+    client = _authenticated_ws_client(app)
 
     with client.websocket_connect("/ws/session") as ws:
         ws.send_json(

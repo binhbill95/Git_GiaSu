@@ -249,7 +249,7 @@ function buildNotifications() {
           if (typeof openSettingsModal === 'function') {
             openSettingsModal().then(() => selectSettingsCategory('stats'));
           } else {
-            window.location.href = '/';
+            window.location.href = '/learn';
           }
         },
       });

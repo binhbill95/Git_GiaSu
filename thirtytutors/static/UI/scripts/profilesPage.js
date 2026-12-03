@@ -19,7 +19,8 @@ async function fetchFullProfile(id) {
 }
 
 async function deleteProfileApi(id) {
-  await fetch(`/api/profiles/${id}`, { method: 'DELETE' });
+  const response = await fetch(`/api/profiles/${id}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error(await response.text());
 }
 
 function buildProfileTile(profile, activeId) {
@@ -49,35 +50,32 @@ function buildProfileTile(profile, activeId) {
     openProfileDetail(fullProfile);
   });
 
-  const delBtn = document.createElement('button');
-  delBtn.type = 'button';
-  delBtn.className = 'profile-tile-delete';
-  delBtn.title = 'Delete profile';
-  delBtn.textContent = '×';
-  delBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
-    if (!confirm(`Delete profile "${profile.name}"? This cannot be undone.`)) return;
-    await deleteProfileApi(profile.id);
-    if (localStorage.getItem(ACTIVE_PROFILE_KEY) === profile.id) {
-      localStorage.removeItem(ACTIVE_PROFILE_KEY);
-      // The Settings modal's own delete-profile flow (settings.js) gets
-      // this for free by navigating to /profiles afterward, which
-      // reruns profileMenu.js's initProfileMenu() from scratch. This
-      // button deletes without leaving the page, so nothing else would
-      // otherwise clear the top bar's in-memory currentProfile/dropdown -
-      // it'd keep showing the just-deleted profile as logged in, and
-      // Settings would still open for it (backed by a 404'ing profile_id)
-      // until the next full navigation.
-      if (currentProfile && currentProfile.id === profile.id) {
-        currentProfile = null;
-        refreshProfileMenuButton();
-      }
-    }
-    render();
-  });
-
   tile.appendChild(selectBtn);
-  tile.appendChild(delBtn);
+  if (currentAccount?.role === 'admin') {
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'profile-tile-delete';
+    delBtn.title = 'Delete profile';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!confirm(`Delete profile "${profile.name}"? This cannot be undone.`)) return;
+      try {
+        await deleteProfileApi(profile.id);
+        if (localStorage.getItem(ACTIVE_PROFILE_KEY) === profile.id) {
+          localStorage.removeItem(ACTIVE_PROFILE_KEY);
+          if (currentProfile && currentProfile.id === profile.id) {
+            currentProfile = null;
+            refreshProfileMenuButton();
+          }
+        }
+        render();
+      } catch {
+        alert('Could not delete this profile. Learner-owned profiles are managed from their account.');
+      }
+    });
+    tile.appendChild(delBtn);
+  }
   return tile;
 }
 
@@ -176,14 +174,21 @@ function buildOrDivider() {
 }
 
 async function render() {
+  if (!currentAccount) {
+    const identityResponse = await fetch('/api/auth/me');
+    if (!identityResponse.ok) throw new Error('Authentication required.');
+    currentAccount = (await identityResponse.json()).account;
+  }
   const profiles = await fetchProfiles();
   const activeId = localStorage.getItem(ACTIVE_PROFILE_KEY);
 
   profileTiles.innerHTML = '';
   profiles.forEach((p) => profileTiles.appendChild(buildProfileTile(p, activeId)));
   profileTiles.appendChild(buildAddTile());
-  profileTiles.appendChild(buildOrDivider());
-  profileTiles.appendChild(buildImportTile());
+  if (currentAccount.role === 'admin') {
+    profileTiles.appendChild(buildOrDivider());
+    profileTiles.appendChild(buildImportTile());
+  }
 
   const existingHint = document.getElementById('profilesEmptyHint');
   if (existingHint) existingHint.remove();

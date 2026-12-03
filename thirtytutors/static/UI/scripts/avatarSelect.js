@@ -313,7 +313,7 @@ nextBtn.addEventListener('click', async () => {
       // to be set too, or the learning page has no profile to load and
       // bounces straight back to /profiles.
       localStorage.setItem('tutorProfileId', existingProfileId);
-      window.location.href = '/';
+      window.location.href = '/learn';
     } else {
       // --- New profile onboarding, from /get-started's draft ---
       const raw = sessionStorage.getItem(DRAFT_KEY);
@@ -333,7 +333,7 @@ nextBtn.addEventListener('click', async () => {
 
       sessionStorage.removeItem(DRAFT_KEY);
       localStorage.setItem('tutorProfileId', profile.id);
-      window.location.href = '/';
+      window.location.href = '/learn';
     }
   } catch (e) {
     console.error(e);

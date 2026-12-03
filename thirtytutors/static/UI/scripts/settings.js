@@ -44,6 +44,11 @@ const settingsToggleLangfuseSecretKeyBtn = document.getElementById('settingsTogg
 const settingsLangfuseBaseUrlInput = document.getElementById('settingsLangfuseBaseUrlInput');
 const settingsSaveLangfuseBtn = document.getElementById('settingsSaveLangfuseBtn');
 const settingsLangfuseStatus = document.getElementById('settingsLangfuseStatus');
+const settingsPasswordForm = document.getElementById('settingsPasswordForm');
+const settingsCurrentPassword = document.getElementById('settingsCurrentPassword');
+const settingsNewPassword = document.getElementById('settingsNewPassword');
+const settingsConfirmPassword = document.getElementById('settingsConfirmPassword');
+const settingsPasswordStatus = document.getElementById('settingsPasswordStatus');
 
 // Voice & hands-free
 const settingsMicSelect = document.getElementById('settingsMicSelect');
@@ -78,6 +83,36 @@ const settingsMarketingVersionText = document.getElementById('settingsMarketingV
 const settingsCheckUpdatesBtn = document.getElementById('settingsCheckUpdatesBtn');
 const settingsUpdateActionBtn = document.getElementById('settingsUpdateActionBtn');
 const settingsUpdateStatus = document.getElementById('settingsUpdateStatus');
+
+settingsPasswordForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  settingsPasswordStatus.textContent = '';
+  if (settingsNewPassword.value !== settingsConfirmPassword.value) {
+    settingsPasswordStatus.textContent = 'New passwords do not match.';
+    return;
+  }
+  const submitButton = settingsPasswordForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  try {
+    const response = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        current_password: settingsCurrentPassword.value,
+        new_password: settingsNewPassword.value,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || 'Could not change password.');
+    settingsPasswordForm.reset();
+    settingsPasswordStatus.textContent = 'Password updated. Other sessions were signed out.';
+    setTimeout(() => window.location.reload(), 700);
+  } catch (error) {
+    settingsPasswordStatus.textContent = error.message || 'Could not change password.';
+  } finally {
+    submitButton.disabled = false;
+  }
+});
 
 // --- Modal open/close + category switching ---
 

@@ -1,202 +1,161 @@
-# TutorFlow (formerly ThirtyTutors)
+# TutorFlow
 
-**An AI language tutor that talks with you, remembers you, and has a face.**
+**Đồ án xây dựng gia sư AI luyện giao tiếp bằng giọng nói, có avatar 3D và ghi nhớ tiến trình học.**
 
-![ThirtyTutors AI tutor conversation demo](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/demo.gif)
+![Logo TutorFlow](thirtytutors/static/TutorFlow.svg)
 
-Self-hosted. Open-source. Powered by Gemini Live API.
+README này mô tả **phiên bản TutorFlow đã được tùy chỉnh cho đồ án**, không phải danh sách tính năng hay hướng dẫn phát hành của dự án ThirtyTutors ban đầu. Vì lý do tương thích, tên package Python và lệnh chạy hiện vẫn là `thirtytutors`.
 
-The product display name is now **TutorFlow**. The repository, Python package/command, and existing per-user data directory keep their ThirtyTutors identifiers for compatibility.
+## Giới thiệu
 
----
+TutorFlow là ứng dụng web chạy trên máy chủ cục bộ. Người học chọn gia sư, ngôn ngữ, tình huống hoặc chủ đề muốn luyện, rồi thực hành nói qua microphone. Gia sư AI phản hồi bằng giọng nói; avatar 3D hiển thị và đồng bộ khẩu hình trong lúc hội thoại.
 
-## What is this?
+Ứng dụng dùng Gemini Live API cho hội thoại thời gian thực. Backend giữ API key và chuyển tiếp nội dung cần thiết tới Gemini; trình duyệt không nhận API key. Hồ sơ, hội thoại và tiến trình học được lưu trong thư mục dữ liệu của ứng dụng.
 
-TutorFlow is a real-time voice conversation partner for learning a language, not a flashcard app and not a text chatbot. You hold down a key, speak, and a 3D avatar answers back out loud — in the language you're learning, correcting your mistakes, remembering what you've covered, and reacting with actual facial expressions while it talks.
-
-The app's local FastAPI server uses a Gemini API key configured by its administrator. The browser never receives the key; audio and text are relayed by that server to Google's Gemini API. There is no separate hosted TutorFlow service. Profiles and learning history remain on the server's data directory.
-
-```
-You hold to talk → speak → Gemini Live API (audio in, audio out) → avatar lip-syncs the reply
-                                        ↓
-                     every turn quietly saved, summarized, and fed back in later
-                     so the tutor still remembers you after a reconnect
+```text
+Microphone trên trình duyệt
+        │ âm thanh qua WebSocket
+        ▼
+FastAPI/Uvicorn chạy trên máy cục bộ
+        ├── lưu hồ sơ và tiến trình học
+        └── chuyển tiếp hội thoại tới Gemini Live API
 ```
 
----
+## Tính năng của phiên bản đồ án
 
-## Demo Videos
+- **Chọn hồ sơ học tập và gia sư:** quản lý hồ sơ cục bộ; chọn avatar, giọng nói và ngôn ngữ cần luyện.
+- **Chọn tình huống hoặc chủ đề riêng:** dùng các tình huống có sẵn như quán cà phê, nhà hàng, sân bay và hỏi đường; hoặc nhập chủ đề tùy ý tối đa 160 ký tự.
+- **Khảo sát đầu vào:** chọn mức độ tự tin, mục tiêu, kỹ năng muốn tập trung và thời lượng học dự kiến để nhận gợi ý độ khó ban đầu. Đây là gợi ý khởi đầu, chưa phải lộ trình học tự động.
+- **Luyện nói thời gian thực:** hội thoại bằng âm thanh qua Gemini Live API, hỗ trợ nhấn để nói và chế độ rảnh tay.
+- **Gia sư ảo:** avatar 3D có đồng bộ khẩu hình và biểu cảm theo hội thoại.
+- **Ghi nhớ tiến trình:** lưu lịch sử hội thoại, tóm tắt, từ vựng/lỗi cần ôn và ghi chú bài học để dùng lại ở những phiên sau.
+- **Quiz và ôn tập:** quiz trong hội thoại, chế độ tự kiểm tra từ các câu hỏi đã lưu, cùng thống kê và cột mốc học tập.
+- **Quản lý dữ liệu học:** xuất ghi chú ra Word; sao lưu và khôi phục hồ sơ cùng dữ liệu liên quan.
+- **Đăng nhập và phân quyền:** quản trị viên tạo tài khoản học viên; học viên chỉ truy cập hồ sơ và dữ liệu học được gán cho tài khoản đó.
+- **Trang Support:** quản trị viên trên máy chạy TutorFlow có thể cấu hình lời nhắn, link Zalo, email, số điện thoại và giờ hỗ trợ. Các liên hệ chưa được điền mặc định.
+- **Giao diện TutorFlow:** logo, biểu tượng điều hướng và giao diện sáng được tùy chỉnh cho đồ án.
 
-- **0.3.0 Release** — Watch the full [ThirtyTutors UI-UX](https://youtu.be/o4WNlLXm4qo)
-- **0.2.0 Release** — Watch the full [ThirtyTutors Quiz System](https://youtu.be/9d4UrbZbwfU)
-- **0.1.0  Initial Release** — Watch the full [ThirtyTutors Tutorial](https://youtu.be/0YEskMeH4Gk)
+## Công nghệ
 
----
+- Python 3.11 trở lên
+- FastAPI, Uvicorn và WebSocket
+- HTML, CSS, JavaScript và Jinja2
+- Gemini Live API
+- SQLite và JSON để lưu dữ liệu cục bộ
 
-## Why this instead of a text chatbot?
+## Chạy trên Windows
 
-Most "AI language tutors" tools are really just a chat window with a system prompt. That's fine for grammar explanations, but it doesn't train the thing that actually makes a language hard to speak: real-time listening and speaking under mild pressure, and actually correcting you as you go.
+### 1. Chuẩn bị môi trường
 
-TutorFlow is built around the Gemini **Live API** specifically because it's full-duplex audio — you talk, it listens and replies, in real time, the same shape as an actual conversation. On top of that:
+Mở PowerShell tại thư mục gốc của repository:
 
-- **It corrects you, every time.** The tutor is instructed not to let mistakes slide — wrong grammar, vocabulary, or pronunciation gets caught, explained in your native language, and drilled until you get it right.
-- **It has a face.** A 3D avatar lip-syncs to the reply and reacts with mood-appropriate expressions (encouraging, sympathetic, proud) — driven silently by the model itself, not a canned animation loop.
-- **Hands-free Mode.** Enroll your voice once, and the tutor filters out background noise and other people's voices automatically — no push-to-talk needed if you don't want it.
-- **It doesn't forget you.** Conversations persist across sessions with a rolling memory summary, so reconnecting doesn't mean starting over.
-
----
-
-## Screenshots
-
-### Create a new profile
-![Create Profile](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/home.webp)
-
-### Login to existing profile
-![Profile Page](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Create_profile.webp)
-
-### Avatar & voice selection
-![Profile Page](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Existing_profile.webp)
-
-### Learning Session Page
-![Profile Page](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Pick_Tutor.webp)
-
-### Learning Session (Full Screen) Page
-![Profile Page](https://raw.githubusercontent.com/wiss84/thirtytutors/main/thirtytutors/static/images/Session.webp)
-
----
-
-## Key Features
-
-- **Real-time spoken conversation** — full-duplex audio via the Gemini Live API, not turn-based text
-- **3D talking avatar** — lip-synced, ARKit-blendshape facial animation, pick from 30 distinct voices/personas
-- **Mood-reactive expressions** — the avatar's face changes based on how the conversation is going, driven silently by the model
-- **Hands-free mode** — enroll your voice once and the tutor listens continuously, filtering out background noise and other speakers via on-device speaker verification (nothing about your voiceprint ever leaves your machine)
-- **Persistent memory** — every conversation gets a rolling summary, tracked vocabulary, and a recurring-mistakes log, so a reconnect (or a restart) doesn't mean starting from zero
-- **In-conversation quizzes** — the tutor can quiz you mid-conversation with multiple-choice or drag-and-drop questions, pulling from vocabulary you've actually gotten wrong before, without ever interrupting the conversation itself
-- **Test Yourself** — replay every quiz item from a whole conversation as one standalone round, any time, filtered by date range and deduplicated - a quick way to check what's actually sticking without waiting for the tutor to bring it up
-- **Stats & milestones** — a day streak, hours studied, and a per-language breakdown of words mastered, quiz accuracy, and perfect-quiz badges, with a notification the moment you cross a milestone
-- **Profile backup** — export one profile's full conversation/quiz history and voice enrollment as a single zip, and import it back later; optional scheduled automatic backups too
-- **Multiple profiles, multiple languages** — each profile can run several conversations at once, each with its own voice, language pair, difficulty, and scenario
-- **Home page & profile switching** — the app opens on a real home page every launch (your last-active profile stays logged in automatically), with a permanent profile-switcher icon and a profile menu for Settings/switching from anywhere
-- **Roleplay scenarios** — free conversation, ordering at a café, checking in at an airport, asking for directions, and more
-- **Three difficulty levels** — beginner, intermediate, advanced, adjustable per conversation
-- **Automatic model fallback** — if one Gemini model is unavailable, TutorFlow transparently retries on a second one
-- **Export your notes** — print or export a conversation's vocabulary/mistake log to Word
-- **Built-in update notifications** — a bell in the top bar lets you know when a new app version or a refreshed avatar/voice library is available, with a one-click update-and-relaunch
-- **Self-hosted** — the server administrator configures the shared Gemini API key; profile data stays in the server's data directory, while Gemini receives audio/text needed for tutoring.
-
----
-
-## Requirements
-
-- Python 3.11+
-- A [Google AI Studio](https://aistudio.google.com/apikey) API key configured by the server administrator
-- A microphone and speakers
-- Windows or macOS (Linux likely works too — untested so far)
-
----
-
-## Setup
-
-A virtual environment is recommended, same as any Python package:
-```bash
-conda create -n thirtytutors python=3.11 -y
-conda activate thirtytutors
-pip install thirtytutors
-thirtytutors setup          # install extras + download assets + create shortcut, without launching
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
 ```
 
-That's it. The first run does a one-time setup automatically: installs the two extra packages hands-free mode needs, downloads the avatar/voice/photo assets (~372MB) and the landing page's video/gif assets (~84MB) — 455MB total, so this part takes a couple of minutes — and creates a desktop shortcut for you — then opens the app. Every run after that just opens the app straight away, no repeated setup, whether you launch it via `thirtytutors` again or the new desktop shortcut.
+### 2. Cấu hình Gemini API key
 
-Before launching, the server administrator must set `GEMINI_API_KEY` in the server process environment. For local development, the app also loads a private `.env` file from the working directory; keep it untracked and restrict access. Users create profiles without entering a key. The server owner is responsible for Gemini usage and quota for everyone using this instance.
-
-Do not expose the app to other users until authentication and profile ownership checks are implemented. The current profiles are local records, not accounts or security boundaries.
-
-For local development, create a private `.env` file in the launch directory:
+Tạo file `.env` tại thư mục chạy ứng dụng:
 
 ```dotenv
-GEMINI_API_KEY=your-server-managed-key
+GEMINI_API_KEY=điền_api_key_của_bạn
 ```
 
-The repository ignores `.env`; never commit the real value. For a deployed service, configure the variable through the service manager's protected environment instead.
+Không chia sẻ file `.env` và không commit API key lên GitHub. Repository đã bỏ qua file này bằng `.gitignore`.
 
-Want more control over the one-time setup, or need to re-run it (e.g. after a broken install)?
+### 3. API AI được tích hợp vào backend như thế nào?
 
-```bash
-thirtytutors setup --force  # same, but re-downloads assets even if already up to date
-thirtytutors --host 0.0.0.0 --port 8080   # override the default 127.0.0.1:8000
+Đồ án gọi Gemini từ **backend Python**, không gọi trực tiếp từ JavaScript trên trình duyệt. Có thể trình bày luồng xử lý với giảng viên như sau:
+
+1. **Cấu hình thông tin xác thực:** đặt `GEMINI_API_KEY` trong `.env`. Khi ứng dụng khởi động, `thirtytutors/observability.py` gọi `load_dotenv()` để nạp biến môi trường. Không ghi key vào mã nguồn, HTML hay JavaScript.
+2. **Tạo client ở backend:** `thirtytutors/profiles_store.py` kiểm tra cấu hình và tạo `google.genai.Client` bằng `get_gemini_client()`. Hàm này báo lỗi rõ ràng nếu chưa có key; key không được trả về trình duyệt.
+3. **Mở kết nối AI:** `thirtytutors/main.py` đăng ký router trong `thirtytutors/live_session.py`. Khi trình duyệt bắt đầu buổi luyện nói, WebSocket backend tạo Gemini client rồi mở kết nối Gemini Live bằng `client.aio.live.connect(...)`.
+4. **Truyền dữ liệu và lưu tiến trình:** backend chuyển tiếp âm thanh/hội thoại giữa WebSocket và Gemini, xử lý phản hồi rồi lưu lượt nói vào dữ liệu hội thoại. `thirtytutors/summarization.py` cũng dùng lại client backend để tạo tóm tắt và ghi chú ôn tập.
+
+```text
+Trình duyệt -- âm thanh / WebSocket --> FastAPI backend
+                                       ├── GEMINI_API_KEY từ .env
+                                       ├── Gemini Live API
+                                       └── lưu hội thoại và tiến trình
+Trình duyệt <-- phản hồi / WebSocket -- FastAPI backend
 ```
 
-## Run it
+Khi tích hợp một dịch vụ AI khác, giữ cùng nguyên tắc: lưu khóa trong biến môi trường phía máy chủ; tạo client và gọi dịch vụ trong một module backend; để route/API hiện có gọi module đó; chỉ gửi dữ liệu đầu vào và kết quả cần thiết qua HTTP/WebSocket. Không gửi API key xuống frontend. Bổ sung xử lý lỗi (thiếu key, lỗi xác thực, giới hạn lượt gọi hoặc mất kết nối) và kiểm thử phần cấu hình cùng luồng xử lý. Những điểm bắt đầu để đọc mã: `profiles_store.py` (client/key), `live_session.py` (WebSocket và Gemini Live), `routes_api.py` (API HTTP), `summarization.py` (tác vụ AI nền).
 
-After the first-run setup, just use the desktop shortcut it created, or run `thirtytutors` again from a terminal.
+### 4. Cài tài nguyên chạy lần đầu
 
-Prefer a browser tab over the desktop window? `thirtytutors` always opens as a native app window - if you'd rather run it as a plain local web server instead, clone the repo and run `uvicorn thirtytutors.main:app --reload --port 8000` against a source checkout (see Contributing below), then open `http://127.0.0.1:8000/`.
-
----
-
-## How it works, in a bit more detail
-
-1. **Profiles** hold learner identity and preferences. Gemini access uses the server's shared key, not a key stored in each profile.
-2. **Conversations** live under a profile — each one is a language + voice + difficulty + scenario combination, with its own memory. Switch between them freely; only one is ever live at a time.
-3. Every conversation turn is transcribed by Gemini itself and saved locally. Periodically (and on disconnect), a background pass folds recent turns into a short rolling summary and pulls out notable vocabulary or recurring mistakes.
-4. When a session reconnects — hitting a session time limit, or reopening the app — TutorFlow tries to resume the exact same Gemini session first. If that's not possible, it starts a fresh one and quietly re-seeds it with the rolling summary, so the tutor doesn't act like it's meeting you for the first time.
-5. **Hands-free mode** enrolls a short voice sample per profile, then filters incoming audio through a speaker-verification pass before anything reaches Gemini — so it only responds to you, not a TV in the background or someone else talking.
-6. **Quizzes** can be triggered by the tutor at natural points in the conversation — multiple choice or drag-and-drop word bank, right in a side drawer without losing your place. Anything you get wrong feeds into a per-profile mistakes log, so those words are more likely to come back around in a future quiz.
-
----
-
-## Limitations
-
-- **The displayed transcript of what you said is sometimes wrong, even when the tutor's reply isn't.** Gemini Live API produces the on-screen transcript of your speech through a separate speech-to-text pass from the one the model actually listens with — so the tutor often responds correctly to what you actually said while the text shown for it is garbled, off-topic, or barely related. This is a Gemini Live API characteristic, not something TutorFlow's own audio pipeline can control or fix.
-
----
-
-## Staying up to date
-
-TutorFlow checks for updates automatically when it opens, and periodically while it's running - both a new app version and a refreshed avatar/voice/photo library. When one's available, a bell icon in the top bar shows it; click it, then the notification, for details and a one-click **Update & Relaunch**. You can also check manually any time from the profile menu, or from Settings → Updates.
-
----
-
-## Profile & Data
-
-
-Avatar `.glb` models, voice `.wav` samples, and tile `.webp` photos are downloaded separately on first run (see Setup above) rather than bundled in the package - they're too large (~450MB) to ship in a normal pip install. Your profiles, conversations, voice enrollment data, and those downloaded assets all live in an OS-managed per-user data directory, not inside a repo checkout.
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. For local development:
-
-```bash
-git clone https://github.com/wiss84/thirtytutors.git
-cd thirtytutors
-conda create -n thirtytutors python=3.11 -y
-conda activate thirtytutors
-pip install -e ".[dev]"
-thirtytutors setup   # one-time: extra deps + assets + shortcut
+```powershell
+thirtytutors setup
 ```
 
-`pip install -e .` means the `thirtytutors` command runs directly against your live source tree - no separate build/reinstall step needed while iterating.
+Lệnh này cài các thành phần bổ sung cho chế độ rảnh tay và tải tài nguyên avatar/giọng nói cần thiết. Quá trình tải có thể cần vài trăm MB và chỉ cần thực hiện khi thiết lập môi trường mới.
 
-There isn't a formal contribution guide yet, so when in doubt, keep changes focused, run `pytest` before opening a PR, and describe what you tested manually for anything touching the frontend or the Live API relay (some of it - real-time audio, the actual avatar rendering - isn't practical to cover with automated tests).
+### 5. Tạo quản trị viên đầu tiên
 
-```bash
-cd thirtytutors
-pytest tests/ -v --cov --cov-report=term-missing
+Trước lần chạy đầu tiên sau khi thêm tính năng đăng nhập, tạo tài khoản quản trị ngay trên máy chạy ứng dụng:
+
+```powershell
+python -m thirtytutors.auth_cli create-admin
+```
+
+Nhập username, tên hiển thị và mật khẩu (8–128 ký tự) theo lời nhắc; mật khẩu không xuất hiện trong lệnh hoặc file cấu hình. Chỉ tài khoản đầu tiên mới được tạo bằng lệnh bootstrap này. Nếu đã có hồ sơ từ phiên bản cũ, chúng được gán cho quản trị viên đầu tiên; lịch sử hội thoại, quiz và tiến trình không bị xóa hay chuyển đổi.
+
+Sau khi đăng nhập, quản trị viên vào **Quản lý tài khoản** để tạo tài khoản học viên. Mỗi tài khoản mới tự có một hồ sơ học tập; vai trò học viên do máy chủ gán và không có tùy chọn đăng ký hoặc tự chọn vai trò công khai. Học viên có thể đổi mật khẩu ở **Settings → Account**; quản trị viên có thể đặt lại mật khẩu học viên. Cả hai thao tác đều thu hồi các phiên cũ.
+
+### 6. Xem nội dung công khai và đăng nhập để học
+
+Khách chưa đăng nhập có thể xem landing page tại `/` (hoặc alias `/landing`), thông tin hỗ trợ `/support` và ghi chú phiên bản `/whats-new`. Nút bắt đầu học yêu cầu đăng nhập; sau đó TutorFlow quay về trang học `/learn`. Onboarding, hồ sơ, cài đặt tài khoản, API dữ liệu học tập và WebSocket vẫn yêu cầu đăng nhập.
+
+### 7. Chạy ứng dụng trong trình duyệt
+
+```powershell
+python -m uvicorn thirtytutors.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Mở [http://127.0.0.1:8000](http://127.0.0.1:8000) để xem landing page công khai. Khi bấm bắt đầu học, khách được chuyển qua đăng nhập rồi quay lại `/learn`. Có thể chạy lệnh `thirtytutors` để mở ứng dụng theo chế độ desktop sau khi đã cài đặt tài nguyên.
+
+## Kiểm thử và lint
+
+```powershell
+pytest tests -v
 ruff check .
-ruff check . --fix # Fix any issues found before a PR
-ruff check .
-ruff format . # format before a PR
 ```
 
----
+## Dữ liệu và giới hạn hiện tại
 
-## License
+- Trên Windows, dữ liệu ứng dụng thường nằm trong `%LOCALAPPDATA%\ThirtyTutors`; bao gồm hồ sơ, dữ liệu hội thoại và tài nguyên đã tải. Cấu hình Support được lưu riêng trong `support.json`.
+- Tài khoản, phiên đăng nhập, giới hạn thử mật khẩu và liên kết tài khoản-hồ sơ nằm trong `memory.db`. Mật khẩu được băm bằng scrypt với salt ngẫu nhiên; cookie phiên chứa token ngẫu nhiên, còn SQLite chỉ lưu SHA-256 của token. Phiên hết hạn sau 12 giờ; 10 lần đăng nhập sai cho cùng username/client trong 15 phút bị chặn tới khi hết cửa sổ đó.
+- Các bảng xác thực được tạo bằng migration bổ sung có phiên bản trong `memory.db`. Không thay thế `profiles.json` hoặc các bảng học tập đang có. Khi bootstrap admin lần đầu, profile IDs cũ được liên kết với admin trong `account_profiles`; transcript và quiz tiếp tục giữ nguyên.
+- Hệ thống này dành cho bản chạy cục bộ/đồ án, không phải dịch vụ multi-tenant công khai: quản trị viên có thể xem mọi hồ sơ, Gemini API key vẫn dùng chung ở backend, và chưa có xác minh email, tự phục hồi mật khẩu hay xóa tài khoản học viên từ màn hình quản trị. Không mở ứng dụng ra mạng nội bộ hoặc Internet cho người không tin cậy.
+- Cấu hình Support chỉ cho phép chỉnh sửa từ tài khoản quản trị viên.
+- Cơ chế kiểm tra/cập nhật phiên bản trong mã vẫn dùng tên package và nguồn cập nhật của ThirtyTutors; **không dùng “Update & Relaunch” để cập nhật bản đồ án** cho tới khi cấu hình nguồn phát hành riêng.
 
-[PolyForm Noncommercial License 1.0.0](LICENSE) — free to use, modify, fork, and share for any noncommercial purpose (personal use, learning, research, hobby projects). Commercial use requires a separate agreement — reach out if that's what you're after.
+## Cấu trúc mã nguồn
 
----
+```text
+thirtytutors/
+├── routes_pages.py       # Các trang giao diện
+├── routes_api.py         # API hồ sơ, hội thoại và dữ liệu
+├── auth.py               # Băm mật khẩu, phiên đăng nhập, ownership và middleware
+├── routes_auth.py        # API đăng nhập và quản trị tài khoản
+├── auth_cli.py           # Bootstrap quản trị viên đầu tiên
+├── live_session.py       # Kết nối WebSocket và Gemini Live API
+├── memory.py             # Lịch sử và bộ nhớ hội thoại
+├── quizzes.py            # Quiz và dữ liệu ôn tập
+├── support.py            # Cấu hình liên hệ hỗ trợ
+└── static/UI/            # HTML, CSS, JavaScript và tài nguyên giao diện
 
-Built by [Wissam Metawee](https://github.com/wiss84)
+tests/                    # Kiểm thử tự động
+Spec-Driven-Development-ThirtyTutors/  # Đặc tả của đồ án TutorFlow
+```
+
+## Nguồn gốc và giấy phép
+
+TutorFlow là phiên bản đồ án được tùy chỉnh và phát triển dựa trên nền tảng mã nguồn ThirtyTutors. README này tập trung vào chức năng và cách chạy của phiên bản TutorFlow; thông tin giấy phép và thông báo bản quyền gốc được giữ trong file [`LICENSE`](LICENSE).
+
+Required Notice: Copyright 2026 Wissam Metawee (https://github.com/wiss84/thirtytutors)
+
+Giấy phép hiện có là **PolyForm Noncommercial License 1.0.0**. Hãy đọc đầy đủ file `LICENSE` trước khi phân phối hoặc sử dụng mã nguồn; giấy phép này không cấp quyền sử dụng thương mại.

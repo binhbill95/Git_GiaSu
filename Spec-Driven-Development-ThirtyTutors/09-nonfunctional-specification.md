@@ -8,6 +8,9 @@
 - Gemini key chỉ cấu hình ở server qua môi trường; không đưa key vào response, browser payload, log hoặc backup. Profile có thể còn dữ liệu key cũ trên disk nhưng runtime bỏ qua, API không trả và backup/import loại bỏ.
 - Langfuse tracing credentials vẫn thuộc cấu hình profile hiện tại; storage layer không mã hóa chúng. Bảo vệ tài khoản OS/data directory và backup là bắt buộc.
 - Không ghi API key, transcript thật, raw audio hay profile data vào logs/test artifacts.
+- Login dùng scrypt với salt ngẫu nhiên, session cookie HttpOnly/SameSite=Strict (12 giờ) và server chỉ lưu hash token; lỗi đăng nhập được giới hạn theo username/IP. Trang `/landing`, `/support`, `/whats-new` và `GET /api/support` công khai để duyệt nội dung; trang học, onboarding, profile, API dữ liệu học tập và WebSocket yêu cầu đăng nhập. Admin-only operations và profile ownership được kiểm tra server-side.
+- WebSocket từ trình duyệt phải có Origin cùng host, session hợp lệ và profile thuộc account; không cho session anonymous/ephemeral.
+- Bootstrap admin chỉ qua CLI trên máy chạy ứng dụng; account provisioning công khai không có và API tạo learner không nhận role từ client.
 
 ## Khả năng phục hồi dữ liệu
 

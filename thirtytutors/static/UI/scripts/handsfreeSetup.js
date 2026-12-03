@@ -761,7 +761,7 @@ hfBackBtn.addEventListener('click', () => {
 });
 
 hfContinueBtn.addEventListener('click', () => {
-  window.location.href = '/';
+  window.location.href = '/learn';
 });
 
 // --- Tutorial video popup ---

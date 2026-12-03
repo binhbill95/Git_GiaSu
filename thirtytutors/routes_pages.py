@@ -26,10 +26,25 @@ router = APIRouter()
 
 
 @router.get("/")
+async def serve_public_home_page(request: Request):
+    return templates.TemplateResponse(request, "pages/landing.html")
+
+
+@router.get("/learn")
 async def serve_learning_page(request: Request):
     # `request` is passed as TemplateResponse's first positional argument,
     # not inside a context dict - Starlette's current calling convention.
     return templates.TemplateResponse(request, "pages/learning.html")
+
+
+@router.get("/login")
+async def serve_login_page(request: Request):
+    return templates.TemplateResponse(request, "pages/login.html")
+
+
+@router.get("/admin/accounts")
+async def serve_admin_accounts_page(request: Request):
+    return templates.TemplateResponse(request, "pages/admin_accounts.html")
 
 
 @router.get("/landing")
@@ -50,6 +65,11 @@ async def serve_avatar_select_page(request: Request):
 @router.get("/profiles")
 async def serve_profiles_page(request: Request):
     return templates.TemplateResponse(request, "pages/profiles.html")
+
+
+@router.get("/support")
+async def serve_support_page(request: Request):
+    return templates.TemplateResponse(request, "pages/support.html")
 
 
 @router.get("/handsfree-setup")

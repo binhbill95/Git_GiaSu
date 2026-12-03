@@ -48,6 +48,16 @@
       <div class="settings-pane" data-pane="account" hidden>
         <h3>Account</h3>
 
+        <form id="settingsPasswordForm">
+          <label class="field-label" for="settingsCurrentPassword">Change login password</label>
+          <input id="settingsCurrentPassword" type="password" class="text-input" required autocomplete="current-password" placeholder="Current password" />
+          <input id="settingsNewPassword" type="password" class="text-input" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="New password (8-128 characters)" style="margin-top:8px;" />
+          <input id="settingsConfirmPassword" type="password" class="text-input" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Confirm new password" style="margin-top:8px;" />
+          <button class="primary-btn" type="submit" style="margin-top:10px;">Update password</button>
+          <p class="field-hint" id="settingsPasswordStatus" role="status"></p>
+        </form>
+
+        <hr class="modal-divider" style="margin-top:18px; margin-bottom:18px;">
         <p class="field-hint">Gemini API access is configured by the server administrator and is shared by this app. The key is never sent to this page.</p>
 
         <hr class="modal-divider" style="margin-top:18px; margin-bottom:18px;">

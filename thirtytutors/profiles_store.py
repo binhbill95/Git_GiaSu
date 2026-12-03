@@ -6,12 +6,22 @@ can share this without importing each other.
 import json
 import os
 import shutil
+import uuid
 
 from google import genai
 from google.genai import types
 
 from . import memory
-from .constants import DATA_DIR, DEFAULT_MODEL, MODEL_OPTIONS, PROFILES_FILE
+from .constants import (
+    DATA_DIR,
+    DEFAULT_DIFFICULTY,
+    DEFAULT_MODEL,
+    DEFAULT_NATIVE_LANGUAGE,
+    DEFAULT_VOICE,
+    MODEL_OPTIONS,
+    PROFILES_FILE,
+    VOICE_OPTIONS,
+)
 
 
 def _backup_path():
@@ -129,6 +139,27 @@ def upsert_profile(profile: dict) -> None:
             return
     profiles.append(profile)
     save_profiles(profiles)
+
+
+def new_profile(name: str) -> dict:
+    """Build a profile with the same defaults for account provisioning and the admin UI."""
+    return {
+        "id": str(uuid.uuid4()),
+        "name": name.strip(),
+        "langfuse_public_key": None,
+        "langfuse_secret_key": None,
+        "langfuse_base_url": None,
+        "mic_device_id": None,
+        "mic_label": None,
+        "voice_gender": next((v["gender"] for v in VOICE_OPTIONS if v["name"] == DEFAULT_VOICE), "Female"),
+        "native_language": DEFAULT_NATIVE_LANGUAGE,
+        "model_name": DEFAULT_MODEL,
+        "default_difficulty": DEFAULT_DIFFICULTY,
+        "active_conversation_id": None,
+        "mic_calibrations": {},
+        "auto_backup_enabled": False,
+        "auto_backup_interval_days": 7,
+    }
 
 
 _LEGACY_PROFILE_STATE_FIELDS = (

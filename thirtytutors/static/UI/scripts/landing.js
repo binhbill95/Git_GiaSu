@@ -1,8 +1,7 @@
 // ThirtyTutors - marketing/home page (/landing). The app's universal entry
-// point on every launch (see desktop.py) - the CTA buttons adapt to
-// whether a profile is already active (localStorage.tutorProfileId),
-// same idea as profileMenu.js's top-bar button, but this file doesn't
-// depend on that one having run first.
+// point on every launch (see desktop.py). Browsing is public; starting a
+// learning flow checks the account and sends signed-out visitors through
+// login before returning them to the protected learning page.
 
 const heroCtaBtn = document.getElementById('heroCtaBtn');
 const finalCtaBtn = document.getElementById('finalCtaBtn');
@@ -18,17 +17,42 @@ const tutorMarqueeTrack = document.getElementById('tutorMarqueeTrack');
 const MALE_TUTORS = ['Brett', 'Dean', 'Ezra', 'Felix', 'Finn', 'Hugo', 'Jasper', 'Kai', 'Leo', 'Max', 'Miles', 'Milo', 'Nico', 'Oscar', 'Theo'];
 const FEMALE_TUTORS = ['Ava', 'Chloe', 'Elena', 'Holly', 'Isla', 'Jade', 'Lana', 'Maya', 'Mila', 'Nina', 'Piper', 'Ruby', 'Stella', 'Wren', 'Zoe'];
 
-function setCtaTarget(btn) {
-  const hasProfile = !!localStorage.getItem('tutorProfileId');
-  btn.querySelector('.cta-label').textContent = hasProfile ? 'Continue learning' : 'Get started';
-  btn.addEventListener('click', () => {
-    window.location.href = hasProfile ? '/' : '/get-started';
+function setCtaLabels(label, headline) {
+  [navCtaBtn, heroCtaBtn, finalCtaBtn].forEach((btn) => {
+    btn.querySelector('.cta-label').textContent = label;
   });
+  finalCtaHeadline.textContent = headline;
 }
-[navCtaBtn, heroCtaBtn, finalCtaBtn].forEach(setCtaTarget);
-finalCtaHeadline.textContent = localStorage.getItem('tutorProfileId')
-  ? 'Pick up right where you left off.'
-  : 'Ready when you are.';
+
+async function startLearning() {
+  try {
+    const response = await fetch('/api/auth/me');
+    if (response.ok) {
+      const { account, profiles } = await response.json();
+      const savedId = localStorage.getItem('tutorProfileId');
+      const selected = profiles.find((profile) => profile.id === savedId) || profiles[0];
+      if (selected) localStorage.setItem('tutorProfileId', selected.id);
+      window.location.assign(selected ? '/learn' : account.role === 'admin' ? '/admin/accounts' : '/get-started');
+      return;
+    }
+  } catch (error) {
+    // Continue to login; the protected learning route remains the authority.
+  }
+  window.location.assign('/login?next=%2Flearn');
+}
+
+[navCtaBtn, heroCtaBtn, finalCtaBtn].forEach((btn) => btn.addEventListener('click', startLearning));
+setCtaLabels('Log in to learn', 'Ready when you are.');
+fetch('/api/auth/me')
+  .then((response) => (response.ok ? response.json() : null))
+  .then((identity) => {
+    if (!identity) return;
+    const hasProfile = identity.profiles.length > 0;
+    const label = hasProfile ? 'Continue learning' : identity.account.role === 'admin' ? 'Manage learners' : 'Get started';
+    const headline = hasProfile ? 'Pick up right where you left off.' : 'Ready when you are.';
+    setCtaLabels(label, headline);
+  })
+  .catch(() => {});
 
 // --- Tutor card marquee ---
 // Interleaves male/female names (rather than one block of 15 then the

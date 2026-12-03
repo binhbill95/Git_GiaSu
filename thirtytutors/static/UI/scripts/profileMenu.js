@@ -24,6 +24,7 @@
 let currentProfile = null;
 let conversationsCache = [];
 let currentConversationId = null;
+var currentAccount = null;
 
 async function fetchProfile(id) {
   const res = await fetch(`/api/profiles/${id}`);
@@ -35,16 +36,21 @@ const profileMenuBtn = document.getElementById('profileMenuBtn');
 const profileMenuDropdown = document.getElementById('profileMenuDropdown');
 const profileMenuSettingsBtn = document.getElementById('profileMenuSettingsBtn');
 const profileMenuSwitchBtn = document.getElementById('profileMenuSwitchBtn');
+const profileMenuLogoutBtn = document.getElementById('profileMenuLogoutBtn');
+const adminAccountsLink = document.getElementById('adminAccountsLink');
+const publicLoginLink = document.getElementById('publicLoginLink');
+const isPublicPage = document.body.classList.contains('public-page')
+  || document.body.classList.contains('marketing-page');
 
 function refreshProfileMenuButton() {
   if (currentProfile) {
     profileMenuBtn.textContent = (currentProfile.name[0] || '?').toUpperCase();
-    profileMenuBtn.title = currentProfile.name;
+    profileMenuBtn.title = currentAccount ? `${currentAccount.display_name} · ${currentProfile.name}` : currentProfile.name;
     profileMenuBtn.classList.remove('profile-menu-btn-login');
   } else {
-    profileMenuBtn.textContent = 'Login';
-    profileMenuBtn.title = 'Log in';
-    profileMenuBtn.classList.add('profile-menu-btn-login');
+    profileMenuBtn.textContent = currentAccount ? (currentAccount.display_name[0] || '?').toUpperCase() : '...';
+    profileMenuBtn.title = currentAccount ? currentAccount.display_name : 'Account';
+    profileMenuBtn.classList.remove('profile-menu-btn-login');
   }
 }
 
@@ -55,12 +61,7 @@ function closeProfileMenuDropdown() {
 profileMenuBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   if (!currentProfile) {
-    // No profile logged in - this is a plain link, not a dropdown (there's
-    // nothing to open Settings onto without a profile). /profiles is where
-    // an existing profile is picked or a new one is started (via its own
-    // "Add profile" tile, which hands off to /get-started).
-    window.location.href = '/profiles';
-    return;
+    if (!currentAccount) return;
   }
   profileMenuDropdown.classList.toggle('visible');
   // Forces an immediate repaint - see profileDetail.js's openProfileDetail
@@ -81,17 +82,55 @@ profileMenuSwitchBtn.addEventListener('click', () => {
   window.location.href = '/profiles';
 });
 
+profileMenuLogoutBtn.addEventListener('click', async () => {
+  closeProfileMenuDropdown();
+  await fetch('/api/auth/logout', { method: 'POST' });
+  localStorage.removeItem('tutorProfileId');
+  window.location.href = '/login';
+});
+
 async function initProfileMenu() {
-  const savedId = localStorage.getItem('tutorProfileId');
-  if (!savedId) {
-    refreshProfileMenuButton();
-    return;
-  }
   try {
-    currentProfile = await fetchProfile(savedId);
+    const response = await fetch('/api/auth/me');
+    if (!response.ok) throw new Error('Authentication required');
+    const identity = await response.json();
+    currentAccount = identity.account;
+    publicLoginLink.hidden = true;
+    adminAccountsLink.hidden = currentAccount.role !== 'admin';
+    if (currentAccount.role !== 'admin') {
+      document.getElementById('updateBellWrap').hidden = true;
+      document.querySelector('.settings-cat-btn[data-cat="updates"]').hidden = true;
+      document.getElementById('settingsOpenDataFolderBtn').hidden = true;
+      document.getElementById('settingsImportProfileBtn').hidden = true;
+      document.getElementById('settingsImportProfileFile').hidden = true;
+      document.getElementById('settingsOpenBackupsFolderBtn').hidden = true;
+      document.querySelector('.danger-zone').hidden = true;
+    }
+    const savedId = localStorage.getItem('tutorProfileId');
+    const selected = identity.profiles.find((profile) => profile.id === savedId) || identity.profiles[0];
+    if (!selected) {
+      currentProfile = null;
+      if (!isPublicPage && window.location.pathname !== '/admin/accounts') {
+        window.location.href = currentAccount.role === 'admin' ? '/admin/accounts' : '/landing';
+        return;
+      }
+      refreshProfileMenuButton();
+      return;
+    }
+    currentProfile = await fetchProfile(selected.id);
+    localStorage.setItem('tutorProfileId', selected.id);
   } catch (e) {
     currentProfile = null;
+    if (isPublicPage) {
+      document.getElementById('profileMenuWrap').hidden = true;
+      document.getElementById('profileSwitcherLink').hidden = true;
+      document.getElementById('updateBellWrap').hidden = true;
+      publicLoginLink.hidden = false;
+      return;
+    }
     localStorage.removeItem('tutorProfileId');
+    window.location.href = '/login';
+    return;
   }
   refreshProfileMenuButton();
 }

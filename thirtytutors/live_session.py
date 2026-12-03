@@ -114,8 +114,9 @@ import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from google import genai
 from google.genai import types
+from starlette.websockets import WebSocketState
 
-from . import memory, observability, quizzes, retry, scenarios, speech_detection
+from . import auth, memory, observability, quizzes, retry, scenarios, speech_detection
 from .constants import (
     DEFAULT_DIFFICULTY,
     DEFAULT_MIC_CALIBRATION_KEY,
@@ -166,6 +167,7 @@ STALL_GIVEUP_S = 45.0
 # small enough that WAITING_LONG_S/STALL_GIVEUP_S fire close to on time,
 # large enough not to spin needlessly.
 WATCHDOG_POLL_INTERVAL_S = 2.0
+AUTH_SESSION_RECHECK_INTERVAL_S = 5.0
 
 # Message types that carry voice input - dropped without any response while
 # a quiz is open (quiz_state["active"]) rather than forwarded to Gemini, per
@@ -815,8 +817,25 @@ def _record_active_day(profile: dict) -> None:
     profile["current_streak"] = state["current_streak"]
 
 
+def _active_quiz_id(message: dict, quiz_state: dict, conversation_id: str) -> str | None:
+    quiz_id = message.get("quiz_id")
+    if (
+        not quiz_state["active"]
+        or not isinstance(quiz_id, str)
+        or quiz_id != quiz_state["quiz_id"]
+        or not quizzes.quiz_session_belongs_to_conversation(quiz_id, conversation_id)
+    ):
+        return None
+    return quiz_id
+
+
 @router.websocket("/ws/session")
 async def ws_session(websocket: WebSocket):
+    session_token = websocket.cookies.get(auth.SESSION_COOKIE)
+    account = auth.get_session_account(session_token)
+    if account is None or not auth.origin_matches_websocket(websocket):
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
 
     try:
@@ -831,6 +850,13 @@ async def ws_session(websocket: WebSocket):
 
     profile_id = init_msg.get("profile_id")
     profile = get_profile_by_id(profile_id) if profile_id else None
+    if (
+        profile is None
+        or (account.role != "admin" and not auth.account_owns_profile(account.id, profile_id))
+    ):
+        await websocket.send_json({"type": "error", "message": "A valid account-owned profile is required."})
+        await websocket.close(code=1008)
+        return
     conv = None
 
     if profile is not None:
@@ -1242,8 +1268,14 @@ async def ws_session(websocket: WebSocket):
                                     turn_state["started_at"] = time.monotonic()
                                     turn_state["waiting_long_sent"] = False
                             elif msg_type == "quiz_answer":
+                                quiz_id = _active_quiz_id(msg, quiz_state, conv["id"])
+                                if quiz_id is None:
+                                    await websocket.send_json(
+                                        {"type": "error", "message": "Quiz session is not available for this conversation."}
+                                    )
+                                    continue
                                 quizzes.record_item_answer(
-                                    msg["quiz_id"],
+                                    quiz_id,
                                     item_index=msg["item_index"],
                                     target_term=msg["target_term"],
                                     prompt_or_text=msg["prompt_or_text"],
@@ -1252,7 +1284,12 @@ async def ws_session(websocket: WebSocket):
                                     is_correct=bool(msg["is_correct"]),
                                 )
                             elif msg_type == "quiz_done":
-                                quiz_id = msg["quiz_id"]
+                                quiz_id = _active_quiz_id(msg, quiz_state, conv["id"])
+                                if quiz_id is None:
+                                    await websocket.send_json(
+                                        {"type": "error", "message": "Quiz session is not available for this conversation."}
+                                    )
+                                    continue
                                 quizzes.finalize_quiz_session(quiz_id, status="completed")
                                 quiz_state["active"] = False
                                 quiz_state["quiz_id"] = None
@@ -1277,7 +1314,12 @@ async def ws_session(websocket: WebSocket):
                                 except Exception as e:  # noqa: BLE001
                                     print(f"[browser_to_live] quiz results injection failed: {type(e).__name__}: {e}")
                             elif msg_type == "quiz_skip":
-                                quiz_id = msg["quiz_id"]
+                                quiz_id = _active_quiz_id(msg, quiz_state, conv["id"])
+                                if quiz_id is None:
+                                    await websocket.send_json(
+                                        {"type": "error", "message": "Quiz session is not available for this conversation."}
+                                    )
+                                    continue
                                 quizzes.finalize_quiz_session(quiz_id, status="skipped")
                                 quiz_state["active"] = False
                                 quiz_state["quiz_id"] = None
@@ -1507,7 +1549,16 @@ async def ws_session(websocket: WebSocket):
 
                 browser_task = asyncio.create_task(browser_to_live())
                 live_task = asyncio.create_task(live_to_browser())
-                tasks = [browser_task, live_task]
+                async def watch_auth_session():
+                    while True:
+                        await asyncio.sleep(AUTH_SESSION_RECHECK_INTERVAL_S)
+                        current_account = auth.get_session_account(session_token)
+                        if current_account is None or current_account.id != account.id:
+                            await websocket.close(code=1008)
+                            return
+
+                auth_task = asyncio.create_task(watch_auth_session())
+                tasks = [browser_task, live_task, auth_task]
                 done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
                 for task in pending:
                     task.cancel()
@@ -1775,7 +1826,8 @@ async def ws_session(websocket: WebSocket):
             await live_cm.__aexit__(None, None, None)
         except Exception as exc:  # noqa: BLE001
             print(f"[ws_session] live_cm.__aexit__ failed: {exc}")
-        try:
-            await websocket.close()
-        except Exception as exc:  # noqa: BLE001
-            print(f"[ws_session] websocket.close failed: {exc}")
+        if websocket.application_state != WebSocketState.DISCONNECTED:
+            try:
+                await websocket.close()
+            except Exception as exc:  # noqa: BLE001
+                print(f"[ws_session] websocket.close failed: {exc}")

@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from thirtytutors import memory, profiles_store, routes_api
+from thirtytutors import auth, memory, profiles_store, quizzes, routes_api
 
 pytestmark = pytest.mark.integration
 
@@ -21,8 +21,12 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def client(isolated_data_dir):
     app = FastAPI()
+    app.middleware("http")(auth.auth_middleware)
     app.include_router(routes_api.router)
-    return TestClient(app)
+    auth.bootstrap_admin("testadmin", "Test Admin", "test password is long")
+    client = TestClient(app)
+    client.cookies.set(auth.SESSION_COOKIE, auth.create_session(auth.list_accounts()[0]["id"]))
+    return client
 
 
 def _pcm_bytes(n_samples: int, amplitude: int = 8000) -> str:
@@ -514,3 +518,42 @@ def test_export_docx_404_for_unknown_conversation(client):
     profile = client.post("/api/profiles", json={"name": "Wissam"}).json()
     resp = client.get(f"/api/profiles/{profile['id']}/conversations/does-not-exist/notes/export.docx")
     assert resp.status_code == 404
+
+
+def test_review_quiz_mutations_require_a_review_quiz_in_the_owned_conversation(client, make_profile):
+    own_profile = make_profile(name="Owned")
+    other_profile = make_profile(name="Other")
+    own_conversation = memory.create_conversation(own_profile["id"], {"target_language": "Spanish"})
+    other_conversation = memory.create_conversation(other_profile["id"], {"target_language": "French"})
+    foreign_quiz_id = quizzes.start_quiz_session(other_conversation["id"], "review", {"items": []})
+    live_quiz_id = quizzes.start_quiz_session(own_conversation["id"], "multiple_choice", {"items": []})
+    review_quiz_id = quizzes.start_quiz_session(own_conversation["id"], "review", {"items": []})
+
+    learner = auth.create_learner_account("quizlearner", "Quiz Learner", "a secure learner password")
+    auth.link_profile(learner.id, own_profile["id"])
+    learner_client = TestClient(client.app)
+    learner_client.cookies.set(auth.SESSION_COOKIE, auth.create_session(learner.id))
+
+    base_url = (
+        f"/api/profiles/{own_profile['id']}/conversations/{own_conversation['id']}"
+        "/reviewable-quiz"
+    )
+    answer_payload = {
+        "item_index": 0,
+        "target_term": "term",
+        "prompt_or_text": "prompt",
+        "correct_answer": "answer",
+        "student_answer": "answer",
+        "is_correct": True,
+    }
+    for quiz_id in (foreign_quiz_id, live_quiz_id):
+        assert learner_client.post(f"{base_url}/{quiz_id}/answer", json=answer_payload).status_code == 404
+        assert learner_client.post(f"{base_url}/{quiz_id}/finish").status_code == 404
+
+    assert quizzes.get_quiz_items(foreign_quiz_id) == []
+    assert quizzes.get_quiz_sessions(other_conversation["id"])[0]["status"] == "in_progress"
+    assert quizzes.get_quiz_sessions(own_conversation["id"])[0]["status"] == "in_progress"
+
+    assert learner_client.post(f"{base_url}/{review_quiz_id}/answer", json=answer_payload).status_code == 200
+    assert learner_client.post(f"{base_url}/{review_quiz_id}/finish").status_code == 200
+    assert quizzes.get_quiz_sessions(own_conversation["id"])[0]["status"] == "completed"

@@ -169,6 +169,19 @@ def _row_to_session(row: sqlite3.Row) -> dict:
     }
 
 
+def quiz_session_belongs_to_conversation(quiz_id: str, conversation_id: str, quiz_type: str | None = None) -> bool:
+    query = "SELECT 1 FROM quiz_sessions WHERE id=? AND conversation_id=?"
+    params: list[str] = [quiz_id, conversation_id]
+    if quiz_type is not None:
+        query += " AND quiz_type=?"
+        params.append(quiz_type)
+    conn = _connect()
+    try:
+        return conn.execute(query, params).fetchone() is not None
+    finally:
+        conn.close()
+
+
 def _get_items(conn: sqlite3.Connection, quiz_session_id: str) -> list[dict]:
     rows = conn.execute(
         "SELECT item_index, target_term, prompt_or_text, correct_answer, student_answer, is_correct "

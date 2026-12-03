@@ -9,7 +9,6 @@ import re
 import subprocess
 import sys
 import time
-import uuid
 import zipfile
 from importlib import metadata as importlib_metadata
 from pathlib import Path
@@ -19,7 +18,19 @@ import numpy as np
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
-from . import backup, learner_assessment, memory, profiles_store, quizzes, scenarios, speech_detection, stats, updater
+from . import (
+    auth,
+    backup,
+    learner_assessment,
+    memory,
+    profiles_store,
+    quizzes,
+    scenarios,
+    speech_detection,
+    stats,
+    support,
+    updater,
+)
 from .constants import (
     APP_VERSION,
     ASSETS_DIR,
@@ -107,6 +118,27 @@ def get_app_info():
         "credits": ["Gemini Live API", "Resemblyzer", "TalkingHead"],
         "gemini_configured": profiles_store.is_gemini_api_configured(),
     }
+
+
+@router.get("/api/support")
+def get_support_info(request: Request):
+    account = getattr(request.state, "auth_account", None)
+    return {
+        "support": support.load_support_info(),
+        "can_edit": bool(account and account.role == "admin" and support.is_local_admin_request(request)),
+    }
+
+
+@router.put("/api/support")
+async def update_support_info(request: Request):
+    if not support.is_local_admin_request(request):
+        raise HTTPException(403, "Support settings can only be changed from the TutorFlow host.")
+    try:
+        payload = await request.json()
+        updated = support.save_support_info(payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"support": updated}
 
 
 @router.get("/api/avatars")
@@ -341,8 +373,14 @@ async def get_release_notes(version: str):
 
 
 @router.get("/api/profiles")
-def list_profiles():
-    return {"profiles": [{"id": p["id"], "name": p["name"]} for p in load_profiles()]}
+def list_profiles(request: Request):
+    account = request.state.auth_account
+    if account.role == "admin":
+        profiles = load_profiles()
+    else:
+        profile_ids = set(auth.account_profiles(account.id))
+        profiles = [p for p in load_profiles() if p.get("id") in profile_ids]
+    return {"profiles": [{"id": p["id"], "name": p["name"]} for p in profiles]}
 
 
 @router.post("/api/profiles")
@@ -351,52 +389,11 @@ async def create_profile(request: Request):
     name = (payload.get("name") or "").strip()
     if not name:
         raise HTTPException(400, "Name is required")
-    profile = {
-        "id": str(uuid.uuid4()),
-        "name": name,
-        "langfuse_public_key": None,
-        "langfuse_secret_key": None,
-        "langfuse_base_url": None,
-        "mic_device_id": None,
-        "mic_label": None,
-        "voice_gender": next((v["gender"] for v in VOICE_OPTIONS if v["name"] == DEFAULT_VOICE), "Female"),
-        # Starting point only - avatarSelect.js reads this back as the
-        # default native_language/model_name when adding a new language to
-        # this profile later, and native_language is also directly editable
-        # from the Settings modal's General tab (settings.js). Every
-        # conversation still stores its own independent copy once created
-        # (see memory.py) - these two are never read again after that.
-        "native_language": DEFAULT_NATIVE_LANGUAGE,
-        "model_name": DEFAULT_MODEL,
-        # Starting point for the difficulty toggle next time this profile
-        # adds a new language (see avatarSelect.js) - editable from the
-        # Settings modal's Learning tab (settings.js).
-        "default_difficulty": DEFAULT_DIFFICULTY,
-        "active_conversation_id": None,
-        # Keyed by mic label (see constants.DEFAULT_MIC_CALIBRATION_KEY for
-        # the default-mic sentinel) - each entry:
-        # {"silence_rms_threshold": float, "speaker_threshold": float,
-        #  "calibrated": bool, "tested": bool}. Per-mic so switching mics
-        # never overwrites another mic's calibration - see handsfreeSetup.js.
-        "mic_calibrations": {},
-        # Backup (see backup.py) - auto_backup_interval_days only takes
-        # effect once auto_backup_enabled is true. Stats-tab bookkeeping
-        # (total_seconds_studied, last_active_date, current_streak,
-        # seen_milestones) and last_auto_backup_at used to live here too,
-        # but now live in memory.db's profile_state table (see memory.py) -
-        # SQLite's transactional writes are far more crash-resistant than
-        # rewriting this whole JSON file, which matters since those are the
-        # fields updated automatically and most frequently, including right
-        # as the app is closing (see live_session.py's ws_session `finally`
-        # block). A brand new profile simply has no profile_state row yet -
-        # memory.get_profile_state returns the all-zero defaults for that
-        # case, so no placeholder fields are needed here.
-        "auto_backup_enabled": False,
-        "auto_backup_interval_days": 7,
-    }
+    profile = profiles_store.new_profile(name)
     profiles = load_profiles()
     profiles.append(profile)
     save_profiles(profiles)
+    auth.link_profile(request.state.auth_account.id, profile["id"])
     return _public_profile(profile)
 
 
@@ -419,9 +416,16 @@ async def update_profile(profile_id: str, request: Request):
 
 
 @router.delete("/api/profiles/{profile_id}")
-def remove_profile(profile_id: str):
+def remove_profile(profile_id: str, request: Request):
+    account = request.state.auth_account
+    owner = auth.owner_account_for_profile(profile_id)
+    if account.role == "admin" and owner and owner[1] == "learner":
+        raise HTTPException(409, "Remove the learner account through account management before deleting its profile.")
+    if account.role == "learner" and len(auth.account_profiles(account.id)) <= 1:
+        raise HTTPException(409, "An account must keep at least one learning profile.")
     if not delete_profile(profile_id):
         raise HTTPException(404, "Profile not found")
+    auth.unlink_profile(profile_id)
     for conv in memory.list_conversations(profile_id):
         memory.delete_conversation(conv["id"])
     memory.delete_profile_state(profile_id)
@@ -460,7 +464,7 @@ def export_profile_endpoint(profile_id: str):
 
 
 @router.post("/api/profiles/import")
-async def import_profile_endpoint(file: UploadFile = File(...)):
+async def import_profile_endpoint(request: Request, file: UploadFile = File(...)):
     """Restores a profile from a backup zip (see export_profile_endpoint
     above / backup.py). If a profile with the same id already exists
     locally, it's fully replaced - not merged - per backup.py's own
@@ -472,6 +476,7 @@ async def import_profile_endpoint(file: UploadFile = File(...)):
     except (KeyError, ValueError, zipfile.BadZipFile) as e:
         raise HTTPException(400, f"Could not read this backup file: {type(e).__name__}: {e}")
     profile = get_profile_by_id(profile_id)
+    auth.link_profile(request.state.auth_account.id, profile_id)
     return {"imported": True, "profile": _public_profile(profile)}
 
 
@@ -846,6 +851,11 @@ def _get_owned_conversation(profile_id: str, conversation_id: str) -> dict:
     return conv
 
 
+def _require_review_quiz(conversation_id: str, quiz_id: str) -> None:
+    if not quizzes.quiz_session_belongs_to_conversation(quiz_id, conversation_id, quiz_type="review"):
+        raise HTTPException(404, "Quiz not found")
+
+
 @router.get("/api/profiles/{profile_id}/conversations/{conversation_id}/reviewable-quiz")
 def get_reviewable_quiz_endpoint(profile_id: str, conversation_id: str, range: str = "all"):
     _get_owned_conversation(profile_id, conversation_id)
@@ -873,6 +883,7 @@ async def start_reviewable_quiz_endpoint(profile_id: str, conversation_id: str, 
 @router.post("/api/profiles/{profile_id}/conversations/{conversation_id}/reviewable-quiz/{quiz_id}/answer")
 async def answer_reviewable_quiz_endpoint(profile_id: str, conversation_id: str, quiz_id: str, request: Request):
     _get_owned_conversation(profile_id, conversation_id)
+    _require_review_quiz(conversation_id, quiz_id)
     payload = await request.json()
     quizzes.record_item_answer(
         quiz_id,
@@ -889,6 +900,7 @@ async def answer_reviewable_quiz_endpoint(profile_id: str, conversation_id: str,
 @router.post("/api/profiles/{profile_id}/conversations/{conversation_id}/reviewable-quiz/{quiz_id}/finish")
 def finish_reviewable_quiz_endpoint(profile_id: str, conversation_id: str, quiz_id: str, status: str = "completed"):
     _get_owned_conversation(profile_id, conversation_id)
+    _require_review_quiz(conversation_id, quiz_id)
     if status not in ("completed", "skipped"):
         raise HTTPException(400, "status must be 'completed' or 'skipped'.")
     quizzes.finalize_quiz_session(quiz_id, status=status)

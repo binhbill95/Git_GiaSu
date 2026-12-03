@@ -11,15 +11,20 @@
 
 | Route | Mục đích |
 |---|---|
-| `/` | Learning/conversation experience |
+| `/` | Public landing page |
+| `/learn` | Authenticated learning/conversation experience |
 | `/landing` | Landing page |
+| `/login` | Đăng nhập trước khi vào luồng học |
 | `/get-started` | Onboarding |
 | `/avatar-select` | Chọn tutor/avatar, voice, ngôn ngữ và tạo conversation |
 | `/profiles` | Chọn/quản lý profile |
+| `/support` | Thông tin hỗ trợ công khai |
 | `/handsfree-setup` | Enrollment và mic calibration |
 | `/quiz-mode` | Test Yourself |
 | `/whats-new` | Release notes |
 | `/game-test-scene`, `/game-test-room-inspect` | Trang kiểm thử/phát triển nội bộ nếu asset tương ứng có trong source |
+
+Khách có thể xem `/landing`, `/support` và `/whats-new` mà không cần tài khoản. Nút bắt đầu học yêu cầu đăng nhập và quay lại destination học an toàn đã yêu cầu.
 
 Phần lớn experience học tập còn được tổ chức thành modal/drawer trong learning page: settings, profile switcher, avatar, notes, quiz, stats và update notifications.
 

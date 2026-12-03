@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Đăng nhập - TutorFlow</title>
+  <link rel="icon" type="image/svg+xml" href="/TutorFlow.svg">
+  <link rel="stylesheet" href="/UI/styles/auth.css">
+</head>
+<body>
+  <main class="auth-card">
+    <img class="brand" src="/TutorFlow.svg" alt="TutorFlow">
+    <h1>Đăng nhập TutorFlow</h1>
+    <p class="muted">Dùng tài khoản do quản trị viên cấp.</p>
+    <form id="loginForm">
+      <label for="username">Tên đăng nhập</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="64">
+      <label for="password">Mật khẩu</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Đăng nhập</button>
+    </form>
+    <p id="loginError" class="error" role="alert" hidden></p>
+    <p id="bootstrapNote" class="bootstrap-note" hidden></p>
+  </main>
+  <script src="/UI/scripts/login.js"></script>
+</body>
+</html>
