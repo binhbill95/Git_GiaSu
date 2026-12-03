@@ -3,6 +3,33 @@
 **Trạng thái:** định hướng tương lai, chưa được implementation hiện tại đáp ứng.
 **Mục tiêu:** phát triển TutorFlow thành web app học tiếng Anh 1:1, nhiều người dùng truy cập từ máy Windows tới một server Ubuntu nội bộ.
 
+## Kiến trúc triển khai hiện tại (phiên bản đồ án đã deploy)
+
+- **Web App**: gồm `Admin` và `Student` (học viên/admin).
+- **SQLite Database**: gồm `Users`, `Lessons`, `Quiz Results`, `Learning History`.
+- **Ubuntu VM**: chạy `Web Application`.
+- **Proxmox**: backup VM hàng ngày (`Daily VM Backup`).
+
+```text
+Web App
+ ├─ Admin
+ └─ Student
+
+SQLite Database
+ ├─ Users
+ ├─ Lessons
+ ├─ Quiz Results
+ └─ Learning History
+
+Ubuntu VM
+ └─ Web Application
+
+Proxmox
+ └─ Daily VM Backup
+```
+
+- Kiến trúc này đã triển khai cho phiên bản đồ án: web app được deploy lên Ubuntu Server và kết nối từ máy Windows tới webapp thành công.
+
 ## Yêu cầu đã xác nhận
 
 - Server chạy trên VM Ubuntu nội bộ; không cần desktop GUI trên server.
