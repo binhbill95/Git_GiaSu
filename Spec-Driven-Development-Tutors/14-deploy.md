@@ -9,7 +9,7 @@ Ngày ghi nhận: 2026-12-04. Trạng thái theo quy ước của `README.md`: *
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │ Windows client (Chrome/Edge)                                  │
-│   https://192.168.2.87:8000                                   │
+│   https://192.168.2.99:8000                                   │
 │   ├─ Trust Root CA mkcert đã cài (Trusted Root)               │
 │   ├─ getUserMedia() microphone (secure context)               │
 │   └─ WSS /ws/session (audio/transcript)                       │
@@ -17,7 +17,7 @@ Ngày ghi nhận: 2026-12-04. Trạng thái theo quy ước của `README.md`: *
                             │ HTTPS 8000 + WSS (UFW allow 8000/tcp)
 ┌───────────────────────────▼──────────────────────────────────┐
 │ VM Ubuntu 22.04 — hostname: TutorFlow                         │
-│   LAN: 192.168.2.87   Tailscale: 100.126.145.68               │
+│   LAN: 192.168.2.99   Tailscale: 100.126.145.99               │
 │                                                              │
 │   Uvicorn 0.0.0.0:8000 (TLS cert mkcert)                      │
 │    └─ FastAPI thirtytutors.main:app                          │
@@ -69,7 +69,7 @@ Ghi chú kiến trúc:
 | Dependency | `uv pip install -e ".[dev]"` với torch bản CPU |
 | Extra thủ công | `webrtcvad-wheels`, `resemblyzer --no-deps` |
 | Repo | `/home/adminbinh/Git_GiaSu` |
-| Hostname máy chủ | `TutorFlow` (đổi từ `posquanan` bằng `hostnamectl`) |
+| Hostname máy chủ | `TutorFlow` (đổi từ `tutorflow` bằng `hostnamectl`) |
 | Tài nguyên avatar/giọng nói | **Chưa tải** (`thirtytutors setup` chưa chạy) |
 
 Cài đặt:
@@ -103,8 +103,8 @@ Bind ra LAN và bật TLS trực tiếp bằng Uvicorn:
   --ssl-certfile certs/tutorflow.crt
 ```
 
-- URL LAN: `https://192.168.2.87:8000`
-- URL Tailscale (nếu dùng): `https://posquanan.tail6efc3c.ts.net:8000`
+- URL LAN: `https://192.168.2.99:8000`
+- URL Tailscale (nếu dùng): `https://tutorflow.tail6efc3c.ts.net:8000`
 - Bind `0.0.0.0` chỉ dùng cho môi trường thử nghiệm; đã có đăng nhập cục bộ (admin/learner) nhưng chưa phải RBAC/multi-tenant công khai.
 
 ### Firewall (UFW)
@@ -122,7 +122,7 @@ Hoặc dùng script tiện dụng: `sudo bash /tmp/open_tutorflow_ports.sh`.
 
 - Chỉ mở 8080 trong lúc tải CA; tắt server CA và đóng cổng sau khi cài xong:
   `sudo ufw delete allow 8080/tcp`.
-- Nếu vẫn không truy cập được, kiểm tra Windows và VM có cùng subnet/VLAN, và thử qua Tailscale IP `https://100.126.145.68:8000` (cần thêm IP này vào SAN của cert).
+- Nếu vẫn không truy cập được, kiểm tra Windows và VM có cùng subnet/VLAN, và thử qua Tailscale IP `https://100.126.145.99:8000` (cần thêm IP này vào SAN của cert).
 
 ## 14.4 HTTPS bằng CA nội bộ (mkcert)
 
@@ -130,7 +130,7 @@ Hoặc dùng script tiện dụng: `sudo bash /tmp/open_tutorflow_ports.sh`.
 - `CAROOT=/home/adminbinh/Git_GiaSu/certs`.
 - CA: `certs/rootCA.pem` (public) và `certs/rootCA-key.pem` (private).
 - Leaf: `certs/tutorflow.crt` + `certs/tutorflow.key`.
-- SAN: `DNS:posquanan.tail6efc3c.ts.net`, `DNS:localhost`, `IP:192.168.2.87`, `IP:127.0.0.1`.
+- SAN: `DNS:tutorflow.tail6efc3c.ts.net`, `DNS:localhost`, `IP:192.168.2.99`, `IP:127.0.0.1`.
 - Hiệu lực: 2026-12-03 → 2029-03-03.
 - Thư mục `certs/` đã thêm vào `.gitignore` vì chứa private key.
 
@@ -140,14 +140,14 @@ Tạo lại chứng chỉ:
 export CAROOT=/home/adminbinh/Git_GiaSu/certs
 ~/.local/bin/mkcert -install
 ~/.local/bin/mkcert -cert-file certs/tutorflow.crt -key-file certs/tutorflow.key \
-  192.168.2.87 posquanan.tail6efc3c.ts.net localhost 127.0.0.1
+  192.168.2.99 tutorflow.tail6efc3c.ts.net localhost 127.0.0.1
 ```
 
 Cài CA trên Windows để trình duyệt tin cậy và cho phép `getUserMedia()`:
 
-1. Tải `http://192.168.2.87:8080/rootCA.pem` (server tải CA tạm thời).
+1. Tải `http://192.168.2.99:8080/rootCA.pem` (server tải CA tạm thời).
 2. Chuột phải → **Install Certificate** → **Local Machine** → **Trusted Root Certification Authorities**.
-3. Khởi động lại Chrome/Edge, mở `https://192.168.2.87:8000`, cấp quyền micro.
+3. Khởi động lại Chrome/Edge, mở `https://192.168.2.99:8000`, cấp quyền micro.
 
 Hoặc bằng PowerShell:
 
@@ -165,7 +165,7 @@ Import-Certificate -FilePath .\rootCA.pem -CertStoreLocation Cert:\LocalMachine\
 - Rủi ro tập trung ở private key `certs/rootCA-key.pem`. Key bị lộ → kẻ tấn công có thể giả mạo HTTPS của bất kỳ trang nào với máy Windows đã cài CA.
 - Chỉ cài CA trên máy Windows thuộc môi trường test tin cậy; ưu tiên `CurrentUser\Root`.
 - Không copy/commit/backup `rootCA-key.pem`; giữ quyền `600` trên VM.
-- Test xong nên xóa CA khỏi Windows (`certmgr.msc` → Trusted Root → xóa `mkcert adminbinh@posquanan`) và xóa `certs/` trên VM nếu không dùng nữa.
+- Test xong nên xóa CA khỏi Windows (`certmgr.msc` → Trusted Root → xóa `mkcert adminbinh@tutorflow`) và xóa `certs/` trên VM nếu không dùng nữa.
 - Không dùng CA mkcert cho production; khi triển khai chính thức cần CA/rotate theo `13-target-architecture.md`.
 
 ## 14.5 WebSocket dưới HTTPS
@@ -186,7 +186,7 @@ const socket = new WebSocket(`${wsProtocol}//${location.host}/ws/session`);
 |---|---|
 | `pytest tests -q` | 266 passed (bản mới có auth/support) |
 | `ruff check .` | All checks passed |
-| `GET https://192.168.2.87:8000/` | 200 |
+| `GET https://192.168.2.99:8000/` | 200 |
 | `GET /landing`, `/login` | 200 |
 | `GET /api/auth/status` | 200, `bootstrap_required: true` |
 | `GET /api/app-info` | 200, `gemini_configured: true` |
@@ -225,7 +225,7 @@ const socket = new WebSocket(`${wsProtocol}//${location.host}/ws/session`);
 2. Trên Windows mở PowerShell:
 
    ```powershell
-   ssh -L 8001:127.0.0.1:8001 adminbinh@192.168.2.87
+   ssh -L 8001:127.0.0.1:8001 adminbinh@192.168.2.99
    ```
 
 3. Mở `http://localhost:8001` trên Windows, cấp quyền micro.
@@ -234,7 +234,7 @@ Lưu ý: hai instance cùng dùng chung SQLite/data dir; chỉ nên dùng cho te
 
 ## 14.10 Đổi hostname máy chủ
 
-Đã đổi hostname từ `posquanan` sang `TutorFlow`:
+Đã đổi hostname từ `tutorflow` sang `TutorFlow`:
 
 ```bash
 sudo hostnamectl set-hostname TutorFlow
@@ -244,7 +244,7 @@ sudo sed -i 's/^preserve_hostname:.*/preserve_hostname: true/' /etc/cloud/cloud.
 
 - `preserve_hostname: true` cần thiết vì VM dùng cloud-init (mặc định `false` sẽ đưa hostname về tên cũ sau reboot).
 - Kiểm tra: `hostname` và `hostnamectl` trả `TutorFlow`.
-- Tailscale MagicDNS vẫn là `posquanan.tail6efc3c.ts.net` trừ khi đổi riêng bằng `tailscale set --hostname`; cert hiện có SAN `posquanan.tail6efc3c.ts.net` và IP `192.168.2.87`, nên truy cập qua IP vẫn đúng.
+- Tailscale MagicDNS vẫn là `tutorflow.tail6efc3c.ts.net` trừ khi đổi riêng bằng `tailscale set --hostname`; cert hiện có SAN `tutorflow.tail6efc3c.ts.net` và IP `192.168.2.99`, nên truy cập qua IP vẫn đúng.
 - Việc đổi hostname không ảnh hưởng dữ liệu ứng dụng hay tiến trình đang chạy.
 
 ## 14.11 Đồng bộ bản mới: đăng nhập cục bộ admin/learner
@@ -309,7 +309,7 @@ Thứ tự thực hiện trên VM Ubuntu mới:
    export CAROOT="$PWD/certs"
    ~/.local/bin/mkcert -install
    ~/.local/bin/mkcert -cert-file certs/tutorflow.crt -key-file certs/tutorflow.key \
-     192.168.2.87 posquanan.tail6efc3c.ts.net localhost 127.0.0.1
+     192.168.2.99 tutorflow.tail6efc3c.ts.net localhost 127.0.0.1
    chmod 600 certs/tutorflow.key
    echo "certs/" >> .gitignore
    ```
@@ -331,7 +331,7 @@ Thứ tự thực hiện trên VM Ubuntu mới:
      --ssl-certfile certs/tutorflow.crt
    ```
 
-7. **Cài CA trên Windows** — tải `http://192.168.2.87:8080/rootCA.pem` rồi import vào `CurrentUser\Root` (hoặc `LocalMachine\Root`), khởi động lại Chrome/Edge.
+7. **Cài CA trên Windows** — tải `http://192.168.2.99:8080/rootCA.pem` rồi import vào `CurrentUser\Root` (hoặc `LocalMachine\Root`), khởi động lại Chrome/Edge.
 
 8. **Bootstrap admin đầu tiên** (bắt buộc với bản có auth)
 
@@ -352,8 +352,8 @@ Thứ tự thực hiện trên VM Ubuntu mới:
     ```bash
     .venv/bin/pytest tests -q
     .venv/bin/ruff check .
-    curl -sk -o /dev/null -w '%{http_code}\n' https://192.168.2.87:8000/
-    curl -sk https://192.168.2.87:8000/api/auth/status
+    curl -sk -o /dev/null -w '%{http_code}\n' https://192.168.2.99:8000/
+    curl -sk https://192.168.2.99:8000/api/auth/status
     ```
 
 ## 14.13 Quy trình cập nhật code mới (giữ thay đổi deploy)
@@ -384,7 +384,7 @@ Sau khi cập nhật:
 |---|---|
 | Repo | `origin/main` @ `6c34b0d` |
 | Hostname | `TutorFlow` |
-| TLS | mkcert, `https://192.168.2.87:8000` |
+| TLS | mkcert, `https://192.168.2.99:8000` |
 | Firewall | UFW mở 8000 (+8080 tạm) |
 | Gemini | key hợp lệ, Live API OK |
 | Auth | đã bootstrap admin (username `admin`), `/api/auth/status` → `bootstrap_required:false` |
