@@ -1,0 +1,143 @@
+.blog-admin-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.post-list-panel,
+.editor-panel {
+  min-width: 0;
+}
+
+.blog-list-tools {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.post-item {
+  display: block;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.post-item:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+}
+
+.post-item.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.post-item-title {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.post-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.post-list-empty {
+  padding: 34px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.status-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.status-pill.is-published {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+}
+
+.status-pill.is-draft {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+}
+
+.editor-heading {
+  align-items: flex-start;
+}
+
+.content-editor {
+  min-height: 320px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88rem;
+  line-height: 1.65;
+}
+
+.editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.status-field {
+  min-width: 170px;
+}
+
+.editor-actions {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .blog-admin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .post-list {
+    max-height: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .editor-footer {
+    align-items: stretch;
+  }
+
+  .editor-actions {
+    margin-left: 0;
+  }
+}

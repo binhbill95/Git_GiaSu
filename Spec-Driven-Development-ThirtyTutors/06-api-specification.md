@@ -15,7 +15,8 @@
 | Nhóm | Endpoint chính | Mục đích |
 |---|---|---|
 | Auth | `GET /api/auth/status`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password` | Bootstrap status, đăng nhập, thông tin account và quản lý session/password |
-| Account admin | `GET/POST /api/admin/accounts`, `PUT /api/admin/accounts/{account_id}/password` | Liệt kê/tạo learner và reset mật khẩu; server không nhận role từ client |
+| Account admin | `GET/POST /api/admin/accounts`, `PUT /api/admin/accounts/{account_id}/password`, `GET /api/admin/accounts/export`, `GET /api/admin/accounts/import-template`, `POST /api/admin/accounts/import` | Liệt kê/tạo learner hoặc editor, reset mật khẩu, export/import CSV; server chỉ nhận role `learner`/`editor` |
+| Blog | `GET/POST /api/blog/posts`, `GET/PUT/DELETE /api/blog/posts/{post_id}` | Admin/editor quản lý toàn bộ bài viết draft/published |
 | Reference data | `GET /api/voices`, `/languages`, `/models`, `/scenarios`, `/avatars` | Lựa chọn cấu hình UI |
 | App info/update | `/api/app-info`, `/api/update-status`, `/api/update-app`, `/api/update-assets`, `/api/update-marketing-assets`, `/api/download-progress`, `/api/restart-app`, `/api/whats-new-status`, `/api/release-notes/{version}` | Thông tin phiên bản, update và thông báo |
 | Local folders | `POST /api/open-data-folder`, `/api/open-backups-folder` | Mở thư mục local |
@@ -26,7 +27,25 @@
 | Notes/export | `GET .../notes`, `GET .../notes/export.docx` | Vocabulary, lesson notes và DOCX |
 | Quiz review | `GET .../reviewable-quiz`, `POST .../reviewable-quiz/start`, `POST .../{quiz_id}/answer`, `POST .../{quiz_id}/finish` | Test Yourself |
 
-Các route đầy đủ và method nên được kiểm tra trực tiếp trong `routes_api.py` khi thêm/chỉnh API.
+### CSV account admin
+
+- `GET /api/admin/accounts/export` trả attachment `text/csv` (UTF-8 BOM) chỉ gồm learner, cột `username,display_name,profile_name,created_at`; không có password/hash.
+- `GET /api/admin/accounts/import-template` trả CSV mẫu cùng cột import.
+- `POST /api/admin/accounts/import` nhận multipart file field `file`, tối đa 1 MB và 200 dòng dữ liệu. Header bắt buộc: `username,display_name,password`; tùy chọn `profile_name`. Alias được chấp nhận: `name`/`full_name`/`student_name` → `display_name`, `profile`/`profile_names` → `profile_name`.
+- Response import: `{total, created, failed, results:[{row, username, status, error?, account_id?, profile_id?}]}`. Lỗi header/encoding/kích thước trả 400/413; lỗi từng dòng nằm trong `results` và không rollback các dòng đã tạo.
+- `POST /api/admin/accounts` nhận thêm `role` tùy chọn với giá trị `learner` (mặc định) hoặc `editor`; mọi giá trị khác trả 400. Response vẫn là `{account, profile}`.
+- Tất cả endpoint `/api/admin/accounts*` yêu cầu role `admin`; middleware trả 401 cho khách và 403 cho learner/editor.
+
+### Blog authoring
+
+- `GET /api/blog/posts` trả `{posts:[...]}` toàn bộ bài viết (cả draft), sắp xếp theo `updated_at` giảm dần, kèm `author_username`/`author_display_name`.
+- `GET /api/blog/posts/{post_id}` trả `{post}` hoặc 404.
+- `POST /api/blog/posts` nhận JSON `title` (bắt buộc), `summary`, `content` (Markdown), `slug`, `status` (`draft` mặc định hoặc `published`). Slug để trống sẽ tự tạo; slug trùng trả 400. Xuất bản với nội dung rỗng trả 400.
+- `PUT /api/blog/posts/{post_id}` cập nhật một phần hoặc toàn bộ các trường trên; trả `{post}` hoặc 404. `published_at` tự đặt khi chuyển sang `published` và bị xóa khi quay lại `draft`.
+- `DELETE /api/blog/posts/{post_id}` trả `{deleted:true}` hoặc 404.
+- Toàn bộ `/api/blog/*` yêu cầu role `admin` hoặc `editor`; middleware trả 401 cho khách và 403 cho learner. Trang công khai `/blog` và `/blog/{slug}` không dùng các API này và chỉ đọc bài `published`.
+
+Các route đầy đủ và method nên được kiểm tra trực tiếp trong `routes_api.py`/`routes_blog.py` khi thêm/chỉnh API.
 
 ## WebSocket `/ws/session`
 

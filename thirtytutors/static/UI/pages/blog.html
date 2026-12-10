@@ -1,0 +1,53 @@
+{% extends "index.html" %}
+
+{% block body_class %}marketing-page blog-page{% endblock %}
+
+{% block title %}Blog - TutorFlow{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="/UI/styles/blog.css?v=1" />
+{% endblock %}
+
+{% block topbar_right %}
+<nav class="blog-nav" aria-label="Blog navigation">
+  <a href="/blog">Blog</a>
+  <a href="/landing">Trang chủ</a>
+  <a href="/support">Hỗ trợ</a>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div id="blogWrap">
+  <section class="blog-hero">
+    <p class="blog-eyebrow">TutorFlow Blog</p>
+    <h1>Chuyện học ngoại ngữ, mỗi ngày một chút.</h1>
+    <p class="blog-sub">Kinh nghiệm luyện nói, mẹo giữ động lực và những ghi chú từ hành trình học cùng gia sư AI.</p>
+  </section>
+
+  <section class="blog-list" aria-label="Danh sách bài viết">
+    {% if posts %}
+      {% for post in posts %}
+      <article class="blog-card">
+        <a class="blog-card-link" href="/blog/{{ post.slug }}">
+          <p class="blog-card-meta">
+            <span>{{ post.published_at[:10] if post.published_at else post.updated_at[:10] }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ post.author_display_name or post.author_username }}</span>
+          </p>
+          <h2>{{ post.title }}</h2>
+          <p class="blog-card-summary">
+            {% if post.summary %}{{ post.summary }}{% else %}{{ post.content[:180] }}{% if post.content|length > 180 %}…{% endif %}{% endif %}
+          </p>
+          <span class="blog-card-more">Đọc bài viết <span aria-hidden="true">→</span></span>
+        </a>
+      </article>
+      {% endfor %}
+    {% else %}
+      <div class="blog-empty">
+        <h2>Chưa có bài viết nào</h2>
+        <p>Bài viết đầu tiên sẽ xuất hiện ở đây khi được xuất bản.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

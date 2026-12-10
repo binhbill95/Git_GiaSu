@@ -59,7 +59,7 @@ FastAPI/Uvicorn trên Ubuntu, chỉ bind loopback
   └─ outbound HTTPS tới Gemini API
 ```
 
-Proxy cần hỗ trợ WebSocket upgrade. Frontend hiện dựng URL WebSocket bằng `ws://` cố định; trước khi chạy sau HTTPS cần đổi sang `wss://` khi `location.protocol` là HTTPS, đồng thời giữ `ws://` cho môi trường HTTP local/test nếu còn cần.
+Proxy cần hỗ trợ WebSocket upgrade. Frontend đã chọn `wss://` khi `location.protocol` là HTTPS và giữ `ws://` cho HTTP local/test (xem `websocket.js` và `14-deploy.md`).
 
 ## Authentication và ownership
 

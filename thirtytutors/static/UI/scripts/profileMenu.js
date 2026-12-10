@@ -38,6 +38,7 @@ const profileMenuSettingsBtn = document.getElementById('profileMenuSettingsBtn')
 const profileMenuSwitchBtn = document.getElementById('profileMenuSwitchBtn');
 const profileMenuLogoutBtn = document.getElementById('profileMenuLogoutBtn');
 const adminAccountsLink = document.getElementById('adminAccountsLink');
+const blogManageLink = document.getElementById('blogManageLink');
 const publicLoginLink = document.getElementById('publicLoginLink');
 const isPublicPage = document.body.classList.contains('public-page')
   || document.body.classList.contains('marketing-page');
@@ -97,6 +98,7 @@ async function initProfileMenu() {
     currentAccount = identity.account;
     publicLoginLink.hidden = true;
     adminAccountsLink.hidden = currentAccount.role !== 'admin';
+    blogManageLink.hidden = !['admin', 'editor'].includes(currentAccount.role);
     if (currentAccount.role !== 'admin') {
       document.getElementById('updateBellWrap').hidden = true;
       document.querySelector('.settings-cat-btn[data-cat="updates"]').hidden = true;

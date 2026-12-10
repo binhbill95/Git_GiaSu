@@ -1,6 +1,5 @@
 """Server-wide support contact settings for the local TutorFlow instance."""
 
-import ipaddress
 import json
 import os
 import re
@@ -91,14 +90,3 @@ def validate_support_info(payload: object) -> dict[str, str]:
         raise ValueError("Enter a valid support phone number.")
 
     return normalized
-
-
-def is_local_admin_request(request) -> bool:
-    """Treat the local machine operator as the administrator in desktop mode."""
-    client = request.client
-    if client is None:
-        return False
-    try:
-        return ipaddress.ip_address(client.host).is_loopback
-    except ValueError:
-        return False

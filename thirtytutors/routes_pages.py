@@ -4,10 +4,10 @@ of main.py - each route just renders one page/*.html.
 
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.templating import Jinja2Templates
 
-from . import updater
+from . import blog, updater
 
 # Frontend is composed via Jinja2 from static/UI (index.html layout +
 # pages/ + styles/ + scripts/) instead of one flat index.html/app.js/
@@ -45,6 +45,33 @@ async def serve_login_page(request: Request):
 @router.get("/admin/accounts")
 async def serve_admin_accounts_page(request: Request):
     return templates.TemplateResponse(request, "pages/admin_accounts.html")
+
+
+@router.get("/blog")
+async def serve_blog_page(request: Request):
+    return templates.TemplateResponse(
+        request,
+        "pages/blog.html",
+        {"posts": blog.list_posts(status="published", order="published")},
+    )
+
+
+@router.get("/blog/manage")
+async def serve_blog_manage_page(request: Request):
+    return templates.TemplateResponse(request, "pages/blog_manage.html")
+
+
+@router.get("/blog/{slug}")
+async def serve_blog_post_page(request: Request, slug: str):
+    post = blog.get_post_by_slug(slug, published_only=True)
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not found")
+    post["html_content"] = blog.render_markdown(post["content"])
+    return templates.TemplateResponse(
+        request,
+        "pages/blog_post.html",
+        {"post": post},
+    )
 
 
 @router.get("/landing")
