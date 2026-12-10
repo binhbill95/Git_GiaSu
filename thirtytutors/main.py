@@ -23,7 +23,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, live_session, memory, quizzes, routes_api, routes_auth, routes_pages, speech_detection
+from . import (
+    auth,
+    blog,
+    live_session,
+    memory,
+    quizzes,
+    routes_api,
+    routes_auth,
+    routes_blog,
+    routes_pages,
+    speech_detection,
+)
 from .constants import ASSETS_DIR
 from .profiles_store import migrate_legacy_model_name, migrate_legacy_profile_state
 
@@ -50,6 +61,7 @@ async def _warm_up_speaker_models(app: FastAPI):
     memory.init_db()
     quizzes.init_db()
     auth.init_db()
+    blog.init_db()
 
     # One-time (per-profile), idempotent - see migrate_legacy_profile_state's
     # own docstring for why this has to run AFTER memory.init_db() (needs
@@ -76,6 +88,7 @@ app = FastAPI(lifespan=_warm_up_speaker_models)
 app.include_router(routes_pages.router)
 app.include_router(routes_api.router)
 app.include_router(routes_auth.router)
+app.include_router(routes_blog.router)
 app.include_router(live_session.router)
 
 

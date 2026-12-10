@@ -29,6 +29,19 @@ _SCRYPT_P = 1
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$")
 _LOGIN_LIMIT = 10
 _LOGIN_WINDOW_SECONDS = 15 * 60
+ACCOUNT_ROLES = ("admin", "learner", "editor")
+SELF_SERVICE_ROLES = ("learner", "editor")
+_ACCOUNTS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS accounts (
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL CHECK(role IN ('admin', 'learner', 'editor')),
+  active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+  created_at TEXT NOT NULL
+);
+"""
 
 
 @dataclass(frozen=True)
@@ -48,25 +61,56 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _migrate_account_role_check(conn: sqlite3.Connection) -> None:
+    """Rebuild accounts when an older DB still restricts roles to admin/learner."""
+    row = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='accounts'"
+    ).fetchone()
+    if row is None or "editor" in (row["sql"] or ""):
+        return
+
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DROP TABLE IF EXISTS accounts_migrated")
+        conn.execute(
+            _ACCOUNTS_TABLE_SQL.replace(
+                "CREATE TABLE IF NOT EXISTS accounts",
+                "CREATE TABLE accounts_migrated",
+                1,
+            )
+        )
+        conn.execute(
+            "INSERT INTO accounts_migrated"
+            "(id, username, display_name, password_hash, role, active, created_at) "
+            "SELECT id, username, display_name, password_hash, role, active, created_at "
+            "FROM accounts"
+        )
+        conn.execute("DROP TABLE accounts")
+        conn.execute("ALTER TABLE accounts_migrated RENAME TO accounts")
+        violations = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if violations:
+            raise RuntimeError("Account role migration left foreign-key violations.")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
+
+
 def init_db() -> None:
     """Create auth tables without altering or replacing legacy learning data."""
     conn = _connect()
     try:
         conn.executescript(
-            """
+            f"""
             CREATE TABLE IF NOT EXISTS auth_schema_migrations (
               version INTEGER PRIMARY KEY,
               applied_at TEXT NOT NULL
             );
-            CREATE TABLE IF NOT EXISTS accounts (
-              id TEXT PRIMARY KEY,
-              username TEXT NOT NULL UNIQUE,
-              display_name TEXT NOT NULL,
-              password_hash TEXT NOT NULL,
-              role TEXT NOT NULL CHECK(role IN ('admin', 'learner')),
-              active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
-              created_at TEXT NOT NULL
-            );
+            {_ACCOUNTS_TABLE_SQL}
             CREATE TABLE IF NOT EXISTS account_profiles (
               account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
               profile_id TEXT NOT NULL,
@@ -92,9 +136,15 @@ def init_db() -> None:
             );
             """
         )
+        _migrate_account_role_check(conn)
+        now = datetime.now(UTC).isoformat()
         conn.execute(
             "INSERT OR IGNORE INTO auth_schema_migrations(version, applied_at) VALUES(1, ?)",
-            (datetime.now(UTC).isoformat(),),
+            (now,),
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO auth_schema_migrations(version, applied_at) VALUES(2, ?)",
+            (now,),
         )
         conn.commit()
     finally:
@@ -207,19 +257,33 @@ def bootstrap_admin(username: str, display_name: str, password: str) -> Authenti
     return AuthenticatedAccount(account_id, normalized, display_name, "admin")
 
 
-def create_learner_account(username: str, display_name: str, password: str) -> AuthenticatedAccount:
+def create_account(
+    username: str,
+    display_name: str,
+    password: str,
+    role: str = "learner",
+) -> AuthenticatedAccount:
+    if role not in SELF_SERVICE_ROLES:
+        raise ValueError("Role must be learner or editor.")
     normalized = normalize_username(username)
     validate_password(password)
     display_name = display_name.strip()
     if not display_name:
         raise ValueError("Display name is required.")
-    account = AuthenticatedAccount(secrets.token_hex(16), normalized, display_name, "learner")
+    account = AuthenticatedAccount(secrets.token_hex(16), normalized, display_name, role)
     conn = _connect()
     try:
         conn.execute(
             "INSERT INTO accounts(id, username, display_name, password_hash, role, created_at) "
-            "VALUES (?, ?, ?, ?, 'learner', ?)",
-            (account.id, normalized, display_name, _hash_password(password), datetime.now(UTC).isoformat()),
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                account.id,
+                normalized,
+                display_name,
+                _hash_password(password),
+                role,
+                datetime.now(UTC).isoformat(),
+            ),
         )
         conn.commit()
     except sqlite3.IntegrityError as exc:
@@ -229,6 +293,14 @@ def create_learner_account(username: str, display_name: str, password: str) -> A
     finally:
         conn.close()
     return account
+
+
+def create_learner_account(username: str, display_name: str, password: str) -> AuthenticatedAccount:
+    return create_account(username, display_name, password, "learner")
+
+
+def create_editor_account(username: str, display_name: str, password: str) -> AuthenticatedAccount:
+    return create_account(username, display_name, password, "editor")
 
 
 def delete_account(account_id: str) -> None:
@@ -340,8 +412,8 @@ def reset_learner_password(account_id: str, password: str) -> None:
         row = conn.execute("SELECT role FROM accounts WHERE id=?", (account_id,)).fetchone()
         if row is None:
             raise LookupError("Account not found.")
-        if row["role"] != "learner":
-            raise ValueError("Only learner passwords can be reset here.")
+        if row["role"] not in SELF_SERVICE_ROLES:
+            raise ValueError("Only learner and editor passwords can be reset here.")
         conn.execute("UPDATE accounts SET password_hash=? WHERE id=?", (password_hash, account_id))
         conn.execute("DELETE FROM auth_sessions WHERE account_id=?", (account_id,))
         conn.commit()
@@ -521,6 +593,7 @@ _PROTECTED_PAGES = {
     "/game-test-scene",
     "/game-test-room-inspect",
     "/admin/accounts",
+    "/blog/manage",
 }
 _PUBLIC_PAGES = {"/landing", "/support", "/whats-new"}
 _PUBLIC_API_GETS = {"/api/support"}
@@ -562,6 +635,8 @@ async def auth_middleware(request: Request, call_next):
         request.state.auth_account = account
         if path.startswith("/api/admin/") and account.role != "admin":
             return JSONResponse({"detail": "Administrator access required."}, status_code=403)
+        if path.startswith("/api/blog/") and account.role not in {"admin", "editor"}:
+            return JSONResponse({"detail": "Blog editor access required."}, status_code=403)
         if path in {
             "/api/open-data-folder",
             "/api/open-backups-folder",
@@ -592,6 +667,8 @@ async def auth_middleware(request: Request, call_next):
         request.state.auth_account = account
         if path == "/admin/accounts" and account.role != "admin":
             return RedirectResponse("/landing", status_code=303)
+        if path == "/blog/manage" and account.role not in {"admin", "editor"}:
+            return RedirectResponse("/blog", status_code=303)
 
     response = await call_next(request)
     if path.startswith("/api/") or path in _PROTECTED_PAGES or path in _PUBLIC_PAGES or path == "/login":

@@ -13,6 +13,14 @@ pytestmark = pytest.mark.integration
 @pytest.fixture
 def client():
     app = FastAPI()
+
+    @app.middleware("http")
+    async def fake_auth(request, call_next):
+        role = request.headers.get("x-test-role")
+        if role:
+            request.state.auth_account = SimpleNamespace(role=role)
+        return await call_next(request)
+
     app.include_router(routes_api.router)
     return TestClient(app)
 
@@ -51,14 +59,7 @@ def test_support_settings_reject_invalid_values(field, value):
         support.validate_support_info(payload)
 
 
-def test_support_admin_is_limited_to_loopback_requests():
-    assert support.is_local_admin_request(SimpleNamespace(client=SimpleNamespace(host="127.0.0.1")))
-    assert support.is_local_admin_request(SimpleNamespace(client=SimpleNamespace(host="::1")))
-    assert not support.is_local_admin_request(SimpleNamespace(client=SimpleNamespace(host="192.0.2.1")))
-    assert not support.is_local_admin_request(SimpleNamespace(client=None))
-
-
-def test_support_api_exposes_contacts_and_blocks_non_local_edits(client, monkeypatch):
+def test_support_api_allows_only_admin_edits(client):
     response = client.get("/api/support")
     assert response.status_code == 200
     assert response.json() == {"support": support.DEFAULT_SUPPORT_INFO, "can_edit": False}
@@ -67,17 +68,21 @@ def test_support_api_exposes_contacts_and_blocks_non_local_edits(client, monkeyp
     response = client.put("/api/support", json=payload)
     assert response.status_code == 403
 
-    monkeypatch.setattr(routes_api.support, "is_local_admin_request", lambda request: True)
-    response = client.put("/api/support", json=payload)
+    response = client.put("/api/support", json=payload, headers={"x-test-role": "learner"})
+    assert response.status_code == 403
+
+    response = client.put("/api/support", json=payload, headers={"x-test-role": "admin"})
     assert response.status_code == 200
     assert response.json() == {"support": payload}
-    assert client.get("/api/support").json()["support"] == payload
+    data = client.get("/api/support", headers={"x-test-role": "admin"}).json()
+    assert data["can_edit"] is True
+    assert data["support"] == payload
 
 
-def test_support_api_rejects_bad_contact_details(client, monkeypatch):
-    monkeypatch.setattr(routes_api.support, "is_local_admin_request", lambda request: True)
+def test_support_api_rejects_bad_contact_details(client):
     response = client.put(
         "/api/support",
         json=support.DEFAULT_SUPPORT_INFO | {"zalo_url": "javascript:alert(1)"},
+        headers={"x-test-role": "admin"},
     )
     assert response.status_code == 400

@@ -1,0 +1,257 @@
+#pageBody > #blogWrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#blogWrap {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 54px 24px 80px;
+}
+
+.blog-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-right: 10px;
+}
+
+.blog-nav a {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.blog-nav a:hover {
+  color: var(--text);
+}
+
+.blog-hero {
+  max-width: 720px;
+  margin-bottom: 42px;
+}
+
+.blog-eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.blog-hero h1,
+.blog-article h1 {
+  margin: 0 0 16px;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+
+.blog-sub {
+  max-width: 620px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.blog-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.blog-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  overflow: hidden;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.blog-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  transform: translateY(-2px);
+}
+
+.blog-card-link {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  padding: 24px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.blog-card-meta,
+.blog-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.blog-card h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.blog-card-summary {
+  margin: 0 0 24px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+
+.blog-card-more {
+  margin-top: auto;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.blog-empty {
+  grid-column: 1 / -1;
+  padding: 64px 24px;
+  border: 1px dashed var(--border);
+  border-radius: 18px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.blog-empty h2 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-family: var(--font-display);
+}
+
+.blog-empty p {
+  margin: 0;
+}
+
+.blog-article {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.blog-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 34px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.blog-back:hover {
+  color: var(--accent);
+}
+
+.blog-article-summary {
+  margin: 0 0 34px;
+  padding: 18px 20px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+
+.blog-content {
+  color: var(--text);
+  font-size: 1.02rem;
+  line-height: 1.78;
+}
+
+.blog-content h2,
+.blog-content h3 {
+  margin: 34px 0 12px;
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.blog-content h2 {
+  font-size: 1.55rem;
+}
+
+.blog-content h3 {
+  font-size: 1.22rem;
+}
+
+.blog-content p,
+.blog-content ul,
+.blog-content ol,
+.blog-content blockquote {
+  margin: 0 0 18px;
+}
+
+.blog-content a {
+  color: var(--accent);
+}
+
+.blog-content blockquote {
+  padding: 4px 0 4px 18px;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+.blog-content code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--panel-raised);
+  font-size: 0.88em;
+}
+
+.blog-content pre {
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-raised);
+}
+
+.blog-content pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.blog-content img {
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.blog-content hr {
+  margin: 34px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  #blogWrap {
+    padding: 36px 18px 60px;
+  }
+
+  .blog-list {
+    grid-template-columns: 1fr;
+  }
+
+  .blog-nav {
+    display: none;
+  }
+}

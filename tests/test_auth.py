@@ -1,3 +1,5 @@
+import csv
+import io
 import re
 from pathlib import Path
 
@@ -6,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from thirtytutors import auth, live_session, memory, routes_api, routes_auth, routes_pages
+from thirtytutors import auth, live_session, memory, routes_api, routes_auth, routes_blog, routes_pages
 
 pytestmark = pytest.mark.integration
 
@@ -24,6 +26,7 @@ def auth_client(isolated_data_dir):
     app.include_router(routes_pages.router)
     app.include_router(routes_api.router)
     app.include_router(routes_auth.router)
+    app.include_router(routes_blog.router)
     admin = auth.bootstrap_admin("admin", "Site Admin", "a secure admin pass")
     client = TestClient(app)
     client.cookies.set(auth.SESSION_COOKIE, auth.create_session(admin.id))
@@ -82,6 +85,39 @@ def test_learner_only_sees_owned_profiles_and_cannot_assign_admin_role(auth_clie
     assert client.get("/api/admin/accounts").status_code == 403
     assert client.get("/admin/accounts", follow_redirects=False).status_code == 303
     assert admin.role == "admin"
+
+
+def test_admin_can_create_editor_with_learning_profile(auth_client):
+    client, _ = auth_client
+    created = client.post(
+        "/api/admin/accounts",
+        json={
+            "username": "editor1",
+            "display_name": "Editor One",
+            "password": "a secure editor password",
+            "role": "editor",
+        },
+    )
+    assert created.status_code == 200
+    editor = created.json()["account"]
+    editor_profile = created.json()["profile"]
+    assert editor["role"] == "editor"
+    assert auth.account_owns_profile(editor["id"], editor_profile["id"])
+
+    editor_client = TestClient(client.app)
+    login = editor_client.post(
+        "/api/auth/login",
+        json={"username": "editor1", "password": "a secure editor password"},
+    )
+    assert login.status_code == 200
+    assert editor_client.get("/blog/manage").status_code == 200
+    assert editor_client.get("/admin/accounts", follow_redirects=False).status_code == 303
+
+    reset = client.put(
+        f"/api/admin/accounts/{editor['id']}/password",
+        json={"password": "a replacement editor password"},
+    )
+    assert reset.status_code == 200
 
 
 def test_login_cookie_is_http_only_and_password_reset_revokes_existing_sessions(auth_client):
@@ -236,11 +272,14 @@ def test_all_non_public_api_routes_require_authentication(auth_client):
 def test_all_learning_pages_require_authentication(auth_client):
     client, _ = auth_client
     anonymous = TestClient(client.app)
-    public_pages = {"/", "/login", "/landing", "/support", "/whats-new"}
+    public_pages = {"/", "/login", "/landing", "/support", "/whats-new", "/blog"}
 
     for route in routes_pages.router.routes:
         if route.path in public_pages:
             assert anonymous.get(route.path, follow_redirects=False).status_code == 200
+            continue
+        if route.path == "/blog/{slug}":
+            assert anonymous.get("/blog/missing", follow_redirects=False).status_code == 404
             continue
         response = anonymous.get(route.path, follow_redirects=False)
         assert response.status_code == 303, f"GET {route.path} was not redirected"
@@ -282,3 +321,154 @@ def test_websocket_rejects_cross_origin_and_non_owner_before_live_session(make_p
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/ws/session", headers={"origin": "http://evil.example"}):
             pass
+
+
+def test_admin_exports_learners_only_with_csv_escaping(auth_client):
+    client, _ = auth_client
+    created = client.post(
+        "/api/admin/accounts",
+        json={
+            "username": "xuat01",
+            "display_name": 'Xuất, "Một"',
+            "password": "a secure learner password",
+        },
+    )
+    assert created.status_code == 200
+
+    response = client.get("/api/admin/accounts/export")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "attachment" in response.headers["content-disposition"]
+    rows = list(csv.DictReader(io.StringIO(response.text.lstrip("\ufeff"))))
+    assert [row["username"] for row in rows] == ["xuat01"]
+    assert rows[0]["display_name"] == 'Xuất, "Một"'
+    assert rows[0]["profile_name"] == 'Xuất, "Một"'
+
+
+def test_admin_downloads_import_template(auth_client):
+    client, _ = auth_client
+    response = client.get("/api/admin/accounts/import-template")
+    assert response.status_code == 200
+    rows = list(csv.reader(io.StringIO(response.text.lstrip("\ufeff"))))
+    assert rows[0] == ["username", "display_name", "password", "profile_name"]
+    assert rows[1][0] == "hocvien01"
+
+
+def test_bulk_import_creates_learners_and_reports_row_errors(auth_client):
+    client, _ = auth_client
+    csv_text = (
+        "username,display_name,password,profile_name\n"
+        "import01,Nguyên Văn Một,matkhau123,Hồ sơ Một\n"
+        "import02,Nguyễn Văn Hai,matkhau456,\n"
+        "bad user,Tên Sai,matkhau789,\n"
+        "import01,Trùng Lặp,matkhau000,\n"
+    )
+    response = client.post(
+        "/api/admin/accounts/import",
+        files={"file": ("learners.csv", csv_text.encode("utf-8"), "text/csv")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 4
+    assert payload["created"] == 2
+    assert payload["failed"] == 2
+
+    created_rows = [row for row in payload["results"] if row["status"] == "created"]
+    assert [row["username"] for row in created_rows] == ["import01", "import02"]
+    failed_rows = [row for row in payload["results"] if row["status"] == "failed"]
+    assert "username" in failed_rows[0]["error"].lower()
+    assert "already in use" in failed_rows[1]["error"].lower()
+
+    accounts = client.get("/api/admin/accounts").json()["accounts"]
+    imported = next(account for account in accounts if account["username"] == "import01")
+    assert [profile["name"] for profile in imported["profiles"]] == ["Hồ sơ Một"]
+
+    learner_client = TestClient(client.app)
+    login = learner_client.post(
+        "/api/auth/login",
+        json={"username": "import01", "password": "matkhau123"},
+    )
+    assert login.status_code == 200
+
+
+def test_bulk_import_validates_headers_and_requires_admin(auth_client):
+    client, _ = auth_client
+    missing_column = client.post(
+        "/api/admin/accounts/import",
+        files={
+            "file": (
+                "learners.csv",
+                b"username,password\nfoo,matkhau123\n",
+                "text/csv",
+            )
+        },
+    )
+    assert missing_column.status_code == 400
+    assert "display_name" in missing_column.json()["detail"]
+
+    oversized = "username,display_name,password\n" + "".join(
+        f"row{index},Row {index},matkhau123\n" for index in range(201)
+    )
+    too_many_rows = client.post(
+        "/api/admin/accounts/import",
+        files={"file": ("learners.csv", oversized.encode("utf-8"), "text/csv")},
+    )
+    assert too_many_rows.status_code == 400
+    assert "200" in too_many_rows.json()["detail"]
+
+    learner = auth.create_learner_account("importscope", "Import Scope", "a secure learner password")
+    learner_client = TestClient(client.app)
+    learner_client.cookies.set(auth.SESSION_COOKIE, auth.create_session(learner.id))
+    forbidden = learner_client.post(
+        "/api/admin/accounts/import",
+        files={
+            "file": (
+                "learners.csv",
+                b"username,display_name,password\nfoo,Foo,matkhau123\n",
+                "text/csv",
+            )
+        },
+    )
+    assert forbidden.status_code == 403
+    assert learner_client.get("/api/admin/accounts/export").status_code == 403
+    assert learner_client.get("/api/admin/accounts/import-template").status_code == 403
+
+
+def test_init_db_migrates_legacy_account_role_check(tmp_path, monkeypatch):
+    import sqlite3
+
+    db_file = tmp_path / "legacy.db"
+    monkeypatch.setattr(auth, "DB_FILE", db_file)
+    conn = sqlite3.connect(db_file)
+    conn.executescript(
+        """
+        CREATE TABLE accounts (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL UNIQUE,
+          display_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('admin', 'learner')),
+          active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0, 1)),
+          created_at TEXT NOT NULL
+        );
+        INSERT INTO accounts
+          (id, username, display_name, password_hash, role, active, created_at)
+        VALUES ('legacy-admin', 'admin', 'Legacy Admin', 'hash', 'admin', 1, '2026-01-01');
+        """
+    )
+    conn.commit()
+    conn.close()
+
+    auth.init_db()
+
+    conn = sqlite3.connect(db_file)
+    schema = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='accounts'"
+    ).fetchone()[0]
+    rows = conn.execute("SELECT id, role FROM accounts").fetchall()
+    conn.close()
+    assert "editor" in schema
+    assert rows == [("legacy-admin", "admin")]
+
+    editor = auth.create_editor_account("legacyeditor", "Legacy Editor", "a secure editor pass")
+    assert editor.role == "editor"

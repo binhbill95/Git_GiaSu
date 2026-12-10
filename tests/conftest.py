@@ -33,7 +33,7 @@ def pytest_configure(config):
 
 @pytest.fixture(autouse=True)
 def isolated_data_dir(tmp_path, monkeypatch):
-    from thirtytutors import auth, constants, memory, profiles_store, quizzes, support
+    from thirtytutors import auth, blog, constants, memory, profiles_store, quizzes, support
     from thirtytutors.speech_detection import enrollment
 
     data_dir = tmp_path / "data"
@@ -55,6 +55,7 @@ def isolated_data_dir(tmp_path, monkeypatch):
     memory.init_db()
     quizzes.init_db()
     auth.init_db()
+    blog.init_db()
     yield data_dir
 
 

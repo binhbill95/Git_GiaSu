@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quản lý bài viết - TutorFlow</title>
+  <link rel="icon" type="image/svg+xml" href="/TutorFlow.svg">
+  <link rel="stylesheet" href="/UI/styles/admin.css">
+  <link rel="stylesheet" href="/UI/styles/blog_admin.css">
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <a class="admin-brand" href="/landing" aria-label="TutorFlow">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span class="brand-copy">
+          <strong>TutorFlow</strong>
+          <small>Trung tâm quản trị</small>
+        </span>
+      </a>
+      <nav class="admin-nav" aria-label="Điều hướng quản trị">
+        <a id="accountsNavLink" href="/admin/accounts" hidden>Học viên</a>
+        <a class="active" href="/blog/manage" aria-current="page">Bài viết</a>
+        <a href="/blog">Blog công khai</a>
+        <a href="/profiles">Hồ sơ</a>
+        <a href="/landing">Landing</a>
+      </nav>
+      <div class="admin-user">
+        <span class="admin-user-name" id="adminName">Đang tải...</span>
+        <button class="btn btn-ghost btn-sm" id="logoutButton" type="button">Đăng xuất</button>
+      </div>
+    </header>
+
+    <main class="admin-main">
+      <section class="admin-hero">
+        <div>
+          <p class="eyebrow">Quản lý nội dung</p>
+          <h1>Bài viết blog</h1>
+          <p class="muted">Viết, lưu nháp và xuất bản bài viết cho trang blog công khai.</p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="newPostButton" type="button">Bài viết mới</button>
+        </div>
+      </section>
+
+      <section class="blog-admin-grid">
+        <article class="panel post-list-panel">
+          <div class="panel-heading list-heading">
+            <div>
+              <h2>Danh sách bài viết</h2>
+              <p class="muted" id="postCount">Đang tải...</p>
+            </div>
+          </div>
+          <div class="list-tools blog-list-tools">
+            <div class="search-box">
+              <label class="sr-only" for="postSearch">Tìm bài viết</label>
+              <input id="postSearch" type="search" placeholder="Tìm theo tiêu đề, slug..." autocomplete="off">
+            </div>
+            <label class="sr-only" for="postStatusFilter">Lọc theo trạng thái</label>
+            <select id="postStatusFilter">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="published">Đã xuất bản</option>
+              <option value="draft">Bản nháp</option>
+            </select>
+          </div>
+          <p class="form-message" id="listMessage" role="status" aria-live="polite"></p>
+          <div class="post-list" id="postList"></div>
+        </article>
+
+        <article class="panel editor-panel">
+          <div class="panel-heading editor-heading">
+            <div>
+              <h2 id="editorTitle">Bài viết mới</h2>
+              <p class="muted" id="editorSubtitle">Lưu nháp trước, xuất bản khi đã sẵn sàng.</p>
+            </div>
+            <span class="status-pill" id="editorStatus" hidden></span>
+          </div>
+          <form id="postForm" class="form-grid">
+            <input id="postId" type="hidden">
+            <div class="field">
+              <label for="postTitle">Tiêu đề</label>
+              <input id="postTitle" name="title" required maxlength="200" autocomplete="off" placeholder="Tiêu đề bài viết">
+            </div>
+            <div class="field">
+              <label for="postSlug">Slug</label>
+              <input id="postSlug" name="slug" maxlength="200" autocomplete="off" placeholder="tu-dong-tao-tu-tieu-de">
+              <p class="field-hint">Để trống để tự tạo. Chỉ dùng chữ thường, số và dấu gạch ngang.</p>
+            </div>
+            <div class="field">
+              <label for="postSummary">Mô tả ngắn</label>
+              <textarea id="postSummary" name="summary" rows="2" maxlength="500" placeholder="Hiển thị trong danh sách bài viết (không bắt buộc)"></textarea>
+            </div>
+            <div class="field">
+              <label for="postContent">Nội dung (Markdown)</label>
+              <textarea id="postContent" name="content" class="content-editor" rows="16" placeholder="Viết nội dung bằng Markdown..."></textarea>
+            </div>
+            <div class="editor-footer">
+              <div class="field status-field">
+                <label for="postStatus">Trạng thái</label>
+                <select id="postStatus" name="status">
+                  <option value="draft">Bản nháp</option>
+                  <option value="published">Xuất bản</option>
+                </select>
+              </div>
+              <div class="button-row editor-actions">
+                <a class="btn btn-ghost" id="viewPostLink" href="/blog" target="_blank" rel="noopener" hidden>Xem bài</a>
+                <button class="btn btn-danger" id="deletePostButton" type="button" hidden>Xóa</button>
+                <button class="btn btn-primary" id="savePostButton" type="submit">Lưu bài viết</button>
+              </div>
+            </div>
+            <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="/UI/scripts/blogManage.js"></script>
+</body>
+</html>

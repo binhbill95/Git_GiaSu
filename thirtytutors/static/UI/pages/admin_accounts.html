@@ -5,39 +5,193 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quản lý tài khoản - TutorFlow</title>
   <link rel="icon" type="image/svg+xml" href="/TutorFlow.svg">
-  <link rel="stylesheet" href="/UI/styles/auth.css">
+  <link rel="stylesheet" href="/UI/styles/admin.css">
 </head>
 <body>
-  <main class="admin-page">
-    <header class="admin-header">
-      <div>
-        <h1>Quản lý tài khoản</h1>
-        <p class="muted">Tạo tài khoản học viên và đặt lại mật khẩu.</p>
-      </div>
-      <div>
-        <a href="/profiles">Hồ sơ học tập</a>
-        <button id="logoutButton" class="secondary" type="button">Đăng xuất</button>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <a class="admin-brand" href="/landing" aria-label="TutorFlow">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span class="brand-copy">
+          <strong>TutorFlow</strong>
+          <small>Trung tâm quản trị</small>
+        </span>
+      </a>
+      <nav class="admin-nav" aria-label="Điều hướng quản trị">
+        <a class="active" href="/admin/accounts" aria-current="page">Tài khoản</a>
+        <a href="/blog/manage">Bài viết</a>
+        <a href="/profiles">Hồ sơ</a>
+        <a href="/support">Hỗ trợ</a>
+        <a href="/landing">Landing</a>
+      </nav>
+      <div class="admin-user">
+        <span class="admin-user-name" id="adminName">Quản trị viên</span>
+        <button class="btn btn-ghost btn-sm" id="logoutButton" type="button">Đăng xuất</button>
       </div>
     </header>
-    <section class="auth-card">
-      <h2>Tạo tài khoản học viên</h2>
-      <form id="createAccountForm">
-        <label for="displayName">Tên học viên</label>
-        <input id="displayName" required maxlength="100">
-        <label for="newUsername">Tên đăng nhập</label>
-        <input id="newUsername" required minlength="3" maxlength="64" autocomplete="off">
-        <label for="newPassword">Mật khẩu ban đầu (ít nhất 8 ký tự)</label>
-        <input id="newPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
-        <button type="submit">Tạo học viên</button>
-      </form>
-      <p id="createMessage" class="message" role="status"></p>
-    </section>
-    <section class="account-list">
-      <h2>Tài khoản hiện có</h2>
-      <p id="accountsMessage" class="message" role="status"></p>
-      <div id="accountRows"></div>
-    </section>
-  </main>
+
+    <main class="admin-main">
+      <section class="admin-hero">
+        <div>
+          <p class="eyebrow">Quản lý tài khoản</p>
+          <h1>Tài khoản &amp; hồ sơ học tập</h1>
+          <p class="muted">Tạo học viên hoặc biên tập viên blog, đặt lại mật khẩu và import danh sách hàng loạt bằng CSV.</p>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-secondary" href="/api/admin/accounts/export">Xuất CSV</a>
+        </div>
+      </section>
+
+      <section class="stat-grid" aria-label="Thống kê tài khoản">
+        <article class="stat-card">
+          <p class="stat-label">Học viên</p>
+          <p class="stat-value" id="statLearners">0</p>
+          <p class="stat-hint">Tài khoản học viên đang có</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Biên tập viên</p>
+          <p class="stat-value" id="statEditors">0</p>
+          <p class="stat-hint">Tài khoản quản lý blog</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Quản trị viên</p>
+          <p class="stat-value" id="statAdmins">0</p>
+          <p class="stat-hint">Tài khoản quản trị</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Hồ sơ</p>
+          <p class="stat-value" id="statProfiles">0</p>
+          <p class="stat-hint">Hồ sơ học tập được liên kết</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Đang hoạt động</p>
+          <p class="stat-value" id="statActive">0</p>
+          <p class="stat-hint">Tài khoản ở trạng thái hoạt động</p>
+        </article>
+      </section>
+
+      <section class="admin-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Tạo tài khoản</h2>
+              <p class="muted">Tài khoản mới sẽ được gắn với một hồ sơ học tập.</p>
+            </div>
+          </div>
+          <form id="createAccountForm" class="form-grid">
+            <div class="field">
+              <label for="displayName">Tên học viên</label>
+              <input id="displayName" name="display_name" required maxlength="100" autocomplete="off" placeholder="Ví dụ: Nguyễn Văn A">
+            </div>
+            <div class="field">
+              <label for="newUsername">Tên đăng nhập</label>
+              <input id="newUsername" name="username" required minlength="3" maxlength="64" autocomplete="off" placeholder="3-64 ký tự: chữ, số, . _ -">
+            </div>
+            <div class="field">
+              <label for="newRole">Vai trò</label>
+              <select id="newRole" name="role">
+                <option value="learner">Học viên</option>
+                <option value="editor">Biên tập viên blog</option>
+              </select>
+              <p class="field-hint">Biên tập viên quản lý bài viết blog và vẫn dùng được tính năng học tập.</p>
+            </div>
+            <div class="field">
+              <label for="newPassword">Mật khẩu ban đầu</label>
+              <input id="newPassword" name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Ít nhất 8 ký tự">
+              <p class="field-hint">Học viên có thể đổi mật khẩu sau khi đăng nhập.</p>
+            </div>
+            <button class="btn btn-primary" id="createButton" type="submit">Tạo tài khoản</button>
+            <p class="form-message" id="createMessage" role="status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Import hàng loạt</h2>
+              <p class="muted">Thêm nhiều học viên từ tệp CSV.</p>
+            </div>
+          </div>
+          <form id="importForm" class="form-grid">
+            <label class="file-drop" for="importFile">
+              <span class="file-drop-title">Chọn tệp CSV</span>
+              <span class="file-drop-name" id="importFileName">Chưa chọn tệp</span>
+              <input id="importFile" type="file" accept=".csv,text/csv" required>
+            </label>
+            <div class="button-row">
+              <button class="btn btn-primary" id="importButton" type="submit">Import học viên</button>
+              <a class="btn btn-ghost" href="/api/admin/accounts/import-template">Tải CSV mẫu</a>
+            </div>
+            <p class="field-hint">Cột bắt buộc: <code>username</code>, <code>display_name</code>, <code>password</code>. Tùy chọn: <code>profile_name</code>. Tối đa 200 dòng mỗi lần.</p>
+            <p class="form-message" id="importMessage" role="status" aria-live="polite"></p>
+            <div class="import-results" id="importResults" hidden></div>
+          </form>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading list-heading">
+          <div>
+            <h2>Danh sách tài khoản</h2>
+            <p class="muted" id="accountCount">Đang tải...</p>
+          </div>
+          <div class="list-tools">
+            <div class="search-box">
+              <label class="sr-only" for="searchInput">Tìm kiếm tài khoản</label>
+              <input id="searchInput" type="search" placeholder="Tìm theo tên, username, hồ sơ..." autocomplete="off">
+            </div>
+            <label class="sr-only" for="roleFilter">Lọc theo vai trò</label>
+            <select id="roleFilter">
+              <option value="all">Tất cả vai trò</option>
+              <option value="learner">Học viên</option>
+              <option value="editor">Biên tập viên</option>
+              <option value="admin">Quản trị viên</option>
+            </select>
+          </div>
+        </div>
+        <p class="form-message" id="accountsMessage" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tài khoản</th>
+                <th scope="col">Tên đăng nhập</th>
+                <th scope="col">Hồ sơ</th>
+                <th scope="col">Ngày tạo</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col" class="actions-col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="accountRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="modal" id="resetDialog" aria-labelledby="resetTitle">
+    <form id="resetForm">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Bảo mật</p>
+          <h2 id="resetTitle">Đặt lại mật khẩu</h2>
+        </div>
+        <button class="icon-button" id="resetCancelTop" type="button" aria-label="Đóng">&times;</button>
+      </div>
+      <p class="muted" id="resetLearnerName"></p>
+      <div class="field">
+        <label for="resetPassword">Mật khẩu mới</label>
+        <input id="resetPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Ít nhất 8 ký tự">
+        <p class="field-hint">Các phiên đăng nhập hiện tại của tài khoản sẽ bị đăng xuất.</p>
+      </div>
+      <p class="form-message" id="resetMessage" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" id="resetCancel" type="button">Hủy</button>
+        <button class="btn btn-primary" id="resetSubmit" type="submit">Đặt lại mật khẩu</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/UI/scripts/adminAccounts.js"></script>
 </body>
 </html>

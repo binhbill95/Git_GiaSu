@@ -50,3 +50,4 @@
 | `11-task-breakdown.md` | Bản đồ phạm vi và các việc xác minh tài liệu |
 | `12-test-specification.md` | Test hiện có và kiểm thử chấp nhận |
 | `13-target-architecture.md` | Yêu cầu kiến trúc cho triển khai multi-user nội bộ trong tương lai |
+| `14-deploy.md` | Kiến trúc đã deploy và quy trình triển khai trên VM Ubuntu: HTTPS, CA, WSS, firewall, auth |

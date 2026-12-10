@@ -120,19 +120,23 @@ def get_app_info():
     }
 
 
+def _is_admin_request(request: Request) -> bool:
+    account = getattr(request.state, "auth_account", None)
+    return bool(account and account.role == "admin")
+
+
 @router.get("/api/support")
 def get_support_info(request: Request):
-    account = getattr(request.state, "auth_account", None)
     return {
         "support": support.load_support_info(),
-        "can_edit": bool(account and account.role == "admin" and support.is_local_admin_request(request)),
+        "can_edit": _is_admin_request(request),
     }
 
 
 @router.put("/api/support")
 async def update_support_info(request: Request):
-    if not support.is_local_admin_request(request):
-        raise HTTPException(403, "Support settings can only be changed from the TutorFlow host.")
+    if not _is_admin_request(request):
+        raise HTTPException(403, "Administrator access required.")
     try:
         payload = await request.json()
         updated = support.save_support_info(payload)
@@ -421,7 +425,7 @@ def remove_profile(profile_id: str, request: Request):
     owner = auth.owner_account_for_profile(profile_id)
     if account.role == "admin" and owner and owner[1] == "learner":
         raise HTTPException(409, "Remove the learner account through account management before deleting its profile.")
-    if account.role == "learner" and len(auth.account_profiles(account.id)) <= 1:
+    if account.role != "admin" and len(auth.account_profiles(account.id)) <= 1:
         raise HTTPException(409, "An account must keep at least one learning profile.")
     if not delete_profile(profile_id):
         raise HTTPException(404, "Profile not found")
