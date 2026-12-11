@@ -7,7 +7,10 @@
   flex-direction: column;
   padding: 32px 40px;
   overflow-y: auto;
-  --tutor-backdrop: linear-gradient(165deg, #6726e5 0%, #351080 52%, #150632 100%);
+  --tutor-backdrop:
+    radial-gradient(120% 90% at 50% 0%, rgba(99, 140, 255, 0.28) 0%, rgba(99, 140, 255, 0) 55%),
+    radial-gradient(90% 70% at 85% 100%, rgba(45, 212, 191, 0.14) 0%, rgba(45, 212, 191, 0) 60%),
+    linear-gradient(165deg, #1e2a4a 0%, #141d38 52%, #0b1122 100%);
 }
 
 /* Side columns are capped so tile size stays reasonable on wide screens;
