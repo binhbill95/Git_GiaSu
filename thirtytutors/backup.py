@@ -14,9 +14,11 @@ stores every time a backup runs.
 
 import io
 import json
+import re
 import shutil
 import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 
 from . import memory
 from .constants import DATA_DIR
@@ -33,6 +35,13 @@ AUTO_BACKUP_DIR = DATA_DIR / "backups" / "auto"
 
 _MANIFEST_NAME = "manifest.json"
 _ENROLLMENT_PREFIX = "voice_enrollment/"
+
+# Import-side limits for untrusted backup archives: a crafted zip must not
+# be able to exhaust memory/disk (zip bomb) or write outside its folder.
+_MAX_MANIFEST_BYTES = 10 * 1024 * 1024
+_MAX_ENROLLMENT_FILES = 1000
+_MAX_ENROLLMENT_BYTES = 64 * 1024 * 1024
+_PROFILE_ID_RE = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def build_profile_backup_zip(profile_id: str) -> bytes:
@@ -103,12 +112,19 @@ def import_profile_backup_zip(zip_bytes: bytes) -> str:
     """
     buf = io.BytesIO(zip_bytes)
     with zipfile.ZipFile(buf, "r") as zf:
+        if zf.getinfo(_MANIFEST_NAME).file_size > _MAX_MANIFEST_BYTES:
+            raise ValueError("Backup manifest is too large.")
         manifest = json.loads(zf.read(_MANIFEST_NAME))
         profile = manifest["profile"]
         # Older archives can contain a user-managed key. It is no longer
         # used or restored now that Gemini credentials belong to the server.
         profile.pop("api_key", None)
         profile_id = profile["id"]
+        # The id becomes a path segment under voice_enrollment/ (and the
+        # target of a wholesale rmtree below) - reject anything that is not
+        # a plain safe segment before it touches the filesystem or profiles.
+        if not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+            raise ValueError(f"Invalid profile id in backup: {profile_id!r}")
 
         state = {
             "total_seconds_studied": profile.pop("total_seconds_studied", None),
@@ -122,17 +138,41 @@ def import_profile_backup_zip(zip_bytes: bytes) -> str:
         memory.set_profile_state(profile_id, state)
         memory.import_profile_conversations(profile_id, manifest.get("conversations", []))
 
-        enrollment_names = [n for n in zf.namelist() if n.startswith(_ENROLLMENT_PREFIX) and not n.endswith("/")]
-        if enrollment_names:
+        enrollment_infos = [
+            info
+            for info in zf.infolist()
+            if info.filename.startswith(_ENROLLMENT_PREFIX) and not info.filename.endswith("/")
+        ]
+        if enrollment_infos:
+            if len(enrollment_infos) > _MAX_ENROLLMENT_FILES:
+                raise ValueError("Backup archive contains too many enrollment files.")
             dest_root = profile_enrollment_dir(profile_id)
+            dest_root_resolved = dest_root.resolve()
+            # Validate every entry BEFORE deleting/writing anything: entry
+            # names come straight from the archive, so "../" segments or
+            # absolute paths must never let a write escape dest_root
+            # (zip-slip), and the total decompressed size stays bounded.
+            total_bytes = 0
+            for info in enrollment_infos:
+                rel = info.filename[len(_ENROLLMENT_PREFIX) :]
+                dest_path = (dest_root / rel).resolve()
+                if (
+                    not rel
+                    or Path(rel).is_absolute()
+                    or not dest_path.is_relative_to(dest_root_resolved)
+                ):
+                    raise ValueError(f"Unsafe path in backup archive: {info.filename!r}")
+                total_bytes += info.file_size
+                if total_bytes > _MAX_ENROLLMENT_BYTES:
+                    raise ValueError("Backup enrollment data is too large.")
             if dest_root.exists():
                 shutil.rmtree(dest_root, ignore_errors=True)
             dest_root.mkdir(parents=True, exist_ok=True)
-            for name in enrollment_names:
-                rel = name[len(_ENROLLMENT_PREFIX) :]
-                dest_path = dest_root / rel
+            for info in enrollment_infos:
+                rel = info.filename[len(_ENROLLMENT_PREFIX) :]
+                dest_path = (dest_root / rel).resolve()
                 dest_path.parent.mkdir(parents=True, exist_ok=True)
-                dest_path.write_bytes(zf.read(name))
+                dest_path.write_bytes(zf.read(info.filename))
 
     return profile_id
 

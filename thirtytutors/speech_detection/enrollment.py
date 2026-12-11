@@ -17,6 +17,7 @@ every check - only the live audio window gets embedded per comparison.
 """
 
 import hashlib
+import re
 import shutil
 
 import numpy as np
@@ -40,7 +41,16 @@ def _mic_dir_name(mic_key: str) -> str:
     return hashlib.sha1(mic_key.encode("utf-8")).hexdigest()[:16]
 
 
+_PROFILE_ID_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+
 def _profile_root(profile_id: str):
+    # profile_id becomes a single path segment (and, on backup import, the
+    # target of a wholesale shutil.rmtree) - refuse anything that could
+    # traverse out of VOICE_ENROLLMENT_DIR, e.g. "../.." or absolute paths
+    # smuggled in via a crafted backup archive's manifest.
+    if not isinstance(profile_id, str) or not _PROFILE_ID_RE.fullmatch(profile_id):
+        raise ValueError(f"Invalid profile id: {profile_id!r}")
     return VOICE_ENROLLMENT_DIR / profile_id
 
 

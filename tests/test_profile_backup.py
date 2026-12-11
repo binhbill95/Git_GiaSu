@@ -226,3 +226,47 @@ def test_profile_enrollment_dir_round_trip_via_plain_copy(make_profile, tmp_path
     shutil.copytree(backup_copy, source)
     restored = np.load(mic_dir / "reference_embedding.npy")
     np.testing.assert_array_equal(restored, dummy_reference)
+
+
+# --- Import hardening: crafted archives must not escape the enrollment dir ---
+
+
+def _craft_backup_zip(profile: dict, extra_entries: dict) -> bytes:
+    buf = io.BytesIO()
+    manifest = {"format_version": 1, "profile": profile, "conversations": []}
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(backup._MANIFEST_NAME, json.dumps(manifest))
+        for name, data in extra_entries.items():
+            archive.writestr(name, data)
+    return buf.getvalue()
+
+
+def test_import_rejects_enrollment_entry_traversing_out_of_profile_dir(make_profile):
+    profile = make_profile(name="Mallory")
+    archive = _craft_backup_zip(
+        profile, {"voice_enrollment/../../../evil.txt": b"pwned"}
+    )
+    escape_target = (enrollment.profile_enrollment_dir(profile["id"]) / "../../../evil.txt").resolve()
+
+    with pytest.raises(ValueError):
+        backup.import_profile_backup_zip(archive)
+
+    assert not escape_target.exists()
+
+
+def test_import_rejects_traversal_profile_id_in_manifest():
+    archive = _craft_backup_zip(
+        {"id": "../../evil-id", "name": "Mallory"}, {"voice_enrollment/x.npy": b"x"}
+    )
+
+    with pytest.raises(ValueError):
+        backup.import_profile_backup_zip(archive)
+
+    assert profiles_store.get_profile_by_id("../../evil-id") is None
+    assert not (enrollment.VOICE_ENROLLMENT_DIR.parent / "evil-id").exists()
+
+
+def test_profile_enrollment_dir_rejects_traversal_ids():
+    for bad_id in ("../outside", "..\\outside", "/absolute", "a/b", "", "."):
+        with pytest.raises(ValueError):
+            enrollment.profile_enrollment_dir(bad_id)

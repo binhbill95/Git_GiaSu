@@ -61,6 +61,11 @@ from .profiles_store import (
 
 router = APIRouter()
 
+# Cap for POST /api/profiles/import uploads (admin-only; see auth
+# middleware) - backup.import_profile_backup_zip enforces its own
+# decompressed-size limits on top of this compressed-size cap.
+_MAX_PROFILE_BACKUP_BYTES = 64 * 1024 * 1024
+
 
 def _public_profile(profile: dict) -> dict:
     """Keep legacy profile-held Gemini keys out of browser-facing responses."""
@@ -474,7 +479,9 @@ async def import_profile_endpoint(request: Request, file: UploadFile = File(...)
     locally, it's fully replaced - not merged - per backup.py's own
     documented behavior.
     """
-    zip_bytes = await file.read()
+    zip_bytes = await file.read(_MAX_PROFILE_BACKUP_BYTES + 1)
+    if len(zip_bytes) > _MAX_PROFILE_BACKUP_BYTES:
+        raise HTTPException(413, "Backup file is too large. The limit is 64 MB.")
     try:
         profile_id = backup.import_profile_backup_zip(zip_bytes)
     except (KeyError, ValueError, zipfile.BadZipFile) as e:
