@@ -58,8 +58,8 @@
   height: 42px;
   place-items: center;
   border-radius: 13px;
-  background: #ffe28a;
-  color: #4a3b13;
+  background: linear-gradient(135deg, #3b8bff 0%, #1f66d6 100%);
+  color: #fff;
 }
 
 .marketing-brand-mark svg {

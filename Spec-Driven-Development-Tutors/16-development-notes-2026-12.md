@@ -44,6 +44,13 @@ Biến `--tutor-backdrop` trong `thirtytutors/static/UI/styles/avatar_select.css
 tông tối trầm navy–indigo–slate, thêm quầng sáng indigo trên đỉnh và ánh teal ở
 góc dưới-phải. Tăng version CSS `v4 → v5` ở `avatar_select.html` để phá cache.
 
+Logo chính của hệ thống cũng đổi sang xanh dương cùng đợt: `TutorFlow.svg`
+(nền gradient `#3b8bff → #1f66d6`, sóng âm trắng) làm favicon và logo trang
+đăng nhập (version `v=2` ở mọi trang), ô brand trên landing đổi sang gradient
+xanh + icon trắng (`landing.css` version `v=4`), và icon shortcut
+`Tutor_Deloy.ico` ở thư mục gốc vẽ theo logo mới (gán cho shortcut Desktop
+`Tutor_Deloy`). File favicon `.ico` của ứng dụng desktop vẫn giữ nguyên.
+
 ## 4. Widget hỗ trợ học viên (góc phải dưới) — xem spec 15
 
 - File mới: `thirtytutors/static/UI/styles/support_widget.css`,
