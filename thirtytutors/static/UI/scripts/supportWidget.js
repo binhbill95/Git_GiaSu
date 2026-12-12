@@ -136,7 +136,9 @@
       supportLoaded = true;
       fetch('/api/support', { headers: { Accept: 'application/json' } })
         .then(function (resp) { return resp.ok ? resp.json() : null; })
-        .then(function (info) {
+        .then(function (data) {
+          /* GET /api/support wraps fields: {support: {message, zalo_url, ...}, can_edit} */
+          var info = data && data.support ? data.support : data;
           if (!info) return;
           if (info.message) greeting.textContent = info.message;
           renderContacts(info);
